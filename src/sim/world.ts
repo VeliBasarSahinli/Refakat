@@ -10,9 +10,11 @@ export const SCENARIOS: Record<TaskId, ScenarioId[]> = {
   mission: ['ok', 'shortHold', 'boxDrop', 'fall', 'noCharge', 'linkLoss'],
 };
 
-/** Station tag position. The tag faces the approach side (-y). */
-export const DOCK = { x: 1, y: 0.85 };
+/** Where the axle ends up when docked, and the station tag behind it. The tag faces the approach side (-y). */
 const DOCKED_Y = 0.6;
+export const DOCK = { x: 1, y: DOCKED_Y + 0.183 };
+/** Drawing v3, page 10. */
+const DOCKED_TILT = 8.1;
 
 export interface WorldState {
   x: number; y: number; yaw: number; tilt: number;
@@ -46,8 +48,9 @@ export class World {
       segs = [{ d: 1.5 }, { ...move, cmd: go }, { d: 60, cmd: 'stop' }]; event = 3;
     }
     if (task === 'charge') {
-      pose = { x: 1, y: 0.25, yaw: 90 };
-      const d = s === 'missDock' ? 1.5 : 3.5;
+      // Inside the 30 cm approach zone around the station
+      pose = { x: 1, y: 0.42, yaw: 90 };
+      const d = s === 'missDock' ? 0.6 : 1.8;
       segs = [{ d: 1.5 }, { d: 0.5, w: 16 }, { d: 0.5, w: -16 }, { d, v: 0.1 }, { d: 60 }]; event = 3;
     }
     if (task === 'mission') {
@@ -74,13 +77,13 @@ export class World {
       if (this.scenario === 'fall' && t > event) {
         st.fallen = Math.abs(st.tilt) > 40; fallW += 9 * DT * 20;
         st.tilt = Math.min(83, st.tilt + fallW * DT); v = 0; w = 0; st.motorsOn = !st.fallen;
-        if (st.tilt > 50 && !st.box) st.box = { x: st.x + 0.42 * Math.cos(st.yaw), y: st.y + 0.42 * Math.sin(st.yaw), yaw: st.yaw + 0.5, z: 0.04 };
-      } else if (st.docked) st.tilt += (2.5 - st.tilt) * 0.05;
+        if (st.tilt > 50 && !st.box) st.box = { x: st.x + 0.42 * Math.cos(st.yaw), y: st.y + 0.42 * Math.sin(st.yaw), yaw: st.yaw + 0.5, z: 0.035 };
+      } else if (st.docked) st.tilt += (DOCKED_TILT - st.tilt) * 0.05;
       else st.tilt = 1.3 * Math.sin(t * 2.3) + 0.6 * Math.sin(t * 5.1 + 1) + noise + acc * 9;
       st.x += v * Math.cos(st.yaw) * DT; st.y += v * Math.sin(st.yaw) * DT; st.yaw += w * deg * DT;
       if (this.scenario === 'boxDrop' && t > event && !st.box) {
         const a = st.yaw - Math.PI / 2;
-        st.box = { x: st.x + 0.24 * Math.cos(a), y: st.y + 0.24 * Math.sin(a), yaw: st.yaw + 0.3, z: 0.04 };
+        st.box = { x: st.x + 0.26 * Math.cos(a), y: st.y + 0.26 * Math.sin(a), yaw: st.yaw + 0.3, z: 0.035 };
       }
       if (dockT < 0 && (this.task === 'charge' || this.task === 'mission') && st.y > DOCKED_Y - 0.012 && Math.abs(v) < 0.03) { dockT = t; st.docked = true; st.motorsOn = false; }
       const delay = this.scenario === 'noCharge' ? Infinity : this.scenario === 'lateCharge' ? 7.5 : 1.8;

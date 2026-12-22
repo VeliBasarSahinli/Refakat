@@ -30,11 +30,13 @@ Kaynak: ÇDTP teknik şartnamesi, 24 Eylül 2026. Eşiklerin tamamı `src/core/r
 | Dönüş toleransı | 70-110° | Şartname "yaklaşık 90°" diyor |
 | Devrilme sınırı | 35° | ±10° toparlanma testinin epey üzerinde |
 | Kutunun düşmüş sayılması | Robota göre 10 cm kayma, 0,4 sn | Ölçüm hatasının birkaç katı |
-| İstasyonda sayılma | Robot merkezi ile istasyon işaretçisi arası 32 cm | Simüle ölçüler; **gerçek istasyona göre güncellenmeli** |
+| İstasyonda sayılma | Beklenen mesafeden (17 cm) en çok 6 cm uzak | Çizim v3; panel takılınca ölçülüp Ayarlar'a girilmeli |
+| İstasyondaki eğim | 8,1° ± 4° | Çizim v3: yanaşan robot 8,1° öne eğiliyor |
 | Kameranın görme oranı | Sürenin en az %70'i | Kısa kapanmalara izin verir |
 
 ## Bilinen sınırlar
 
+- Şarj sinyalinin robotun ESP32'sine nasıl ulaşacağı belli değil. Belli olana kadar gerçek robotla şarj ve bütünleşik görev geçemez.
 - Robot verisi saniyede bir geldiği için şarj ve devrilme anı en fazla 1 sn geç okunabilir.
 - Kayıt cihazda durur. Değişiklik fark edilir, ama uygulama silinirse kayıtlar da silinir. Önemli raporların PDF, video ve ham verisini dışa aktarın.
 - Görüntü testleri sentetik görüntülerle yapıldı. Gerçek ışık, hareket bulanıklığı ve kamera bozulması sahada denenmeli.

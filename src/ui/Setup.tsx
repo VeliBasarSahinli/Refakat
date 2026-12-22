@@ -7,7 +7,7 @@ import type { Key, Tr } from './strings';
 
 /** Set only for the online demo, where Bluetooth, local Wi-Fi and the camera are not available. */
 const DEMO = import.meta.env.VITE_DEMO === '1';
-const DIMS: (keyof RobotProfile)[] = ['robotTag', 'robotLength', 'robotWidth', 'robotTagHeight', 'boxTag', 'boxLength', 'boxWidth', 'dockTag'];
+const DIMS: (keyof RobotProfile)[] = ['robotTag', 'robotLength', 'robotWidth', 'robotTagHeight', 'boxTag', 'boxLength', 'boxWidth', 'dockTag', 'dockDistance'];
 
 function Pick<T extends string>({ name, label, value, options, on, t }: { name: string; label: string; value: T; options: [T, Key | string][]; on: (v: T) => void; t: Tr }) {
   return <fieldset className="seg"><legend>{label}</legend>{options.map(([v, k]) => (
@@ -51,7 +51,8 @@ export function Setup({ session, settings, change, t }: { session: Session; sett
         </>}
         <Block title={t('set.tags')} note={t('set.tagsNote')}>
           <button className="solid" onClick={() => void import('../report/pdf').then((m) => giveFile(m.tagSheet(settings.profile, settings.lang), 'refakat-tags.pdf'))}>{t('set.print')}</button>
-          <div className="dims">{DIMS.map((k) => <Num key={k} label={t(`dim.${k}`)} unit="cm" value={Math.round(settings.profile[k] * 1000) / 10} min={2} max={60} on={(v) => change({ profile: { ...settings.profile, [k]: v / 100 } })} />)}</div>
+          <div className="dims">{DIMS.map((k) => <Num key={k} label={t(`dim.${k}`)} unit="cm" value={Math.round(settings.profile[k] * 1000) / 10} min={2} max={60} on={(v) => change({ profile: { ...settings.profile, [k]: v / 100 } })} />)}
+            <Num label={t('dim.dockTilt')} unit="°" value={settings.profile.dockTilt} min={-30} max={30} on={(dockTilt) => change({ profile: { ...settings.profile, dockTilt } })} /></div>
         </Block>
         <Block title={t('set.lang')} note={t('set.reportNote')}>
           <Pick name="lang" label={t('set.lang')} value={settings.lang} t={t} on={(lang) => change({ lang })} options={[['tr', 'Türkçe'], ['en', 'English']]} />

@@ -124,7 +124,7 @@ export function reportPdf(s: SealedRecord, check: Check, team: string): Blob {
     ['App version', r.appVersion], ['Device', r.device],
   ]);
   block('Integrity', [
-    ['Check at export', intact(check) ? 'Record is unaltered: contents, verdict, video and position in the report chain all match.' : 'RECORD HAS BEEN ALTERED. Do not accept this report.'],
+    ['Check at export', intact(check) ? `Record is unaltered: contents, ${check.verdict === null ? '' : 'verdict, '}video and position in the report chain all match.` : 'RECORD HAS BEEN ALTERED. Do not accept this report.'],
     ['Signature', check.signature === null ? 'not available on this device' : check.signature ? 'valid (ECDSA P-256, key stays on the device)' : 'NOT VALID'],
     ['Record SHA-256', s.hash], ['Previous record', r.prevHash], ['Video SHA-256', r.video ? `${r.video.sha256} (${(r.video.bytes / 1e6).toFixed(1)} MB)` : 'no video recorded'],
   ]);

@@ -1,6 +1,6 @@
 import type { Command, Telemetry } from './types';
 
-/** BLE identifiers. Must match firmware/refakat_protocol.h */
+/** BLE identifiers. Must match firmware/refakat_robot/refakat_protocol.h */
 export const SERVICE_UUID = '5a1d0001-8f3b-4c6e-9b1a-2f6d0c7e4a10';
 export const TELEMETRY_UUID = '5a1d0002-8f3b-4c6e-9b1a-2f6d0c7e4a10';
 export const PACKET_VERSION = 1;

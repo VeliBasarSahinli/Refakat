@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import type { Direction, Evaluation, SealedRecord, TaskId, Telemetry, TestLog, TestRecord, TrackPoint } from '../core/types';
 import { evaluate } from '../core/evaluate';
-import { RULES } from '../core/rules';
+import { RULES, RULES_VERSION } from '../core/rules';
 import { hashBytes, roundLog, seal } from '../core/integrity';
 import { SIM_FOCAL, SIM_W } from '../sim/scene';
 import { SCENARIOS, type ScenarioId } from '../sim/world';
@@ -15,7 +15,7 @@ import { Tracker } from '../vision/tracker';
 import { add, mulV, norm } from '../vision/linalg';
 import { drawOverlay } from './overlay';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 /** Used until the camera is calibrated: a typical phone main camera filming 16:9. */
 const DEFAULT_FOCAL = 0.78;
 const MAX_SIDE = 1280;
@@ -224,6 +224,11 @@ export class Session {
     else if (this.inline) this.onDetections(this.inline.detectRGBA(px.data, w, h));
   }
 
+  private dockPose() {
+    const p = this.settings.video === 'sim' ? DEFAULT_PROFILE : this.settings.profile;
+    return { distanceM: p.dockDistance, tiltDeg: p.dockTilt };
+  }
+
   private focal(w: number, h: number) {
     const cam = this.cam!;
     if (cam.kind === 'sim') return { value: (SIM_FOCAL / SIM_W) * Math.max(w, h), calibrated: true };
@@ -239,7 +244,7 @@ export class Session {
     this.tracker ??= new Tracker(profile, { f: f.value, cx: w / 2, cy: h / 2 });
     this.dets = dets;
     const tel = this.s.telemetry, t = this.grabT;
-    const p = this.tracker.update(dets, t, tel && t - tel.t < 2500 ? tel.tiltDeg : null);
+    const p = this.tracker.update(dets, t, tel && t - tel.t < 2500 ? tel.tiltDeg : null, tel?.docked);
     if (this.log && this.s.phase === 'running' && t >= this.log.startT) this.log.track.push(p);
     const pose = this.tracker.poses.robot;
     let tagDistance: number | null = null;
@@ -265,7 +270,7 @@ export class Session {
     const now = performance.now(), { task, expected } = this.s;
     this.createdAt = new Date().toISOString();
     this.snapStart = this.snapshot();
-    this.log = { task, expected: task === 'drive' ? expected : null, startT: now, endT: now, endedBy: 'operator', telemetry: [], track: [], phoneMoved: [] };
+    this.log = { task, expected: task === 'drive' ? expected : null, startT: now, endT: now, endedBy: 'operator', telemetry: [], track: [], phoneMoved: [], dock: this.dockPose() };
     this.gravity0 = this.gravity;
     this.host.start(now);
     this.evalT = now;
@@ -287,7 +292,7 @@ export class Session {
     try {
       const head = await chainHead();
       const record: TestRecord = {
-        id: crypto.randomUUID?.() ?? `${Date.now()}-${head.index}`, version: 1, index: head.index, createdAt: this.createdAt, appVersion: APP_VERSION,
+        id: crypto.randomUUID?.() ?? `${Date.now()}-${head.index}`, version: 1, index: head.index, rules: RULES_VERSION, createdAt: this.createdAt, appVersion: APP_VERSION,
         device: `${Capacitor.getPlatform()}; ${navigator.userAgent}`,
         sources: { telemetry: this.settings.telemetry, video: this.settings.video, robotName: this.s.robotName, scenario: simVideo || simLink ? this.s.scenario : null },
         profile: simVideo ? DEFAULT_PROFILE : this.settings.profile, focal: { value: Math.round(f.value * 10) / 10, calibrated: f.calibrated },

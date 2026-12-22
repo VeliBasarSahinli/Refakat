@@ -54,8 +54,12 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
   // Station
   const dock = [...track].reverse().find((p) => p.dock)?.dock ?? null;
   const toDock = (r: { x: number; y: number }) => (dock ? Math.hypot(r.x - dock.x, r.y - dock.y) : Infinity);
-  const dockRest = rests.find((r) => toDock(r) <= RULES.dockDistM && r.to - r.from >= 300) ?? null;
-  const dockT = dockRest?.from ?? null;
+  const dockMax = log.dock.distanceM + RULES.dockSlackM;
+  const dockRest = rests.find((r) => toDock(r) <= dockMax && r.to - r.from >= 300) ?? null;
+  let dockT = dockRest?.from ?? null;
+  // The bumper switch (KW12) knows the moment of contact between two packets; the camera refines it inside that gap.
+  const hit = tel.findIndex((s, i) => s.docked && i > 0 && !tel[i - 1].docked);
+  if (dockT !== null && hit > 0 && tel[hit].t >= dockT - 1500) dockT = Math.min(tel[hit].t, Math.max(tel[hit - 1].t, dockT));
   mark(dockT, 'docked');
 
   // Charging must switch from off to on during the test
@@ -127,7 +131,7 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
   if (task === 'mission') {
     const hold0 = firstMove === null ? dur : sec(firstMove);
     put('initialHold', `≥ ${RULES.initialHoldS} s`, `${f1(hold0)} s`, hold0 >= RULES.initialHoldS, firstMove !== null && hold0 < RULES.initialHoldS);
-    const target = rests.filter((r) => firstMove !== null && r.from > firstMove && toDock(r) > RULES.dockDistM &&
+    const target = rests.filter((r) => firstMove !== null && r.from > firstMove && toDock(r) > dockMax &&
       Math.hypot(r.x - start.x, r.y - start.y) > 0.3).sort((a, b) => b.to - b.from - (a.to - a.from))[0] ?? null;
     const d = target && Math.hypot(target.x - start.x, target.y - start.y), h = target && (target.to - target.from) / 1000;
     if (target) mark(target.from, 'target');
@@ -137,10 +141,12 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
 
   if (task === 'charge' || task === 'mission') {
     const dist = dock && end ? toDock(end) : null;
-    put('docked', `≤ ${f2(RULES.dockDistM)} m`, dock ? metres(dist) : '@noDock', dockT !== null);
+    put('docked', `≤ ${f2(dockMax)} m`, dock ? metres(dist) : '@noDock', dockT !== null);
     const after = dockT === null ? [] : tel.filter((s) => s.t > dockT + 1000).map((s) => s.tiltDeg);
     const spread = after.length > 1 ? Math.max(...after) - Math.min(...after) : null;
-    put('dockTilt', `≤ ${RULES.dockTiltSpread}°`, spread === null ? '@none' : `${f1(spread)}°`, spread !== null && spread <= RULES.dockTiltSpread);
+    const lean = after.length > 1 ? after.reduce((a, b) => a + b, 0) / after.length : null, want = log.dock.tiltDeg;
+    put('dockTilt', `${f1(want - RULES.dockTiltSlack)}–${f1(want + RULES.dockTiltSlack)}°`, lean === null ? '@none' : `${f1(lean)}°`,
+      lean !== null && Math.abs(lean - want) <= RULES.dockTiltSlack && spread! <= RULES.dockTiltSpread);
     put('chargeStart', `≤ ${RULES.chargeWithinS} s`, secs(chargeDelay), chargeDelay !== null && chargeDelay <= RULES.chargeWithinS && chargeHeld > 0,
       chargeDelay !== null && chargeDelay > RULES.chargeWithinS);
     const on = tel.filter((s) => chargeT !== null && s.t >= chargeT && s.t <= chargeEnd);

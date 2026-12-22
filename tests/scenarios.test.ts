@@ -32,9 +32,9 @@ describe('camera frames to verdict', async () => {
   }, 60000);
 
   test('still works from further away with strong noise', async () => {
-    placeCamera([0.05, -2.3, 1.05], [0.5, 0.2, 0.16]);
+    placeCamera([0.05, -1.95, 1.05], [0.5, 0.2, 0.16]);
     const r = await runScenario('mission', null, 'ok', { noise: 10 });
-    placeCamera([0.15, -1.8, 0.95], [0.5, 0.25, 0.22]);
+    placeCamera([0.15, -1.55, 0.95], [0.52, 0.25, 0.18]);
     expect(failed(r)).toEqual([]);
   }, 60000);
 

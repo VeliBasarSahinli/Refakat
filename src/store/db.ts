@@ -10,11 +10,13 @@ export interface Settings {
   wsUrl: string;
   team: string;
   profile: RobotProfile;
+  /** Which chassis drawing the stored sizes belong to. */
+  chassis: number;
   /** Camera label to focal length, as a share of the frame's long side. */
   focal: Record<string, number>;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  lang: 'tr', telemetry: 'sim', video: 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {},
+  lang: 'tr', telemetry: 'sim', video: 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {}, chassis: 3,
 };
 
 interface Schema extends DBSchema {
@@ -30,7 +32,9 @@ const open = () => (db ??= openDB<Schema>('refakat', 1, {
 export async function loadSettings(): Promise<Settings> {
   try {
     const s = (await (await open()).get('misc', 'settings')) as Partial<Settings> | undefined;
-    return { ...DEFAULT_SETTINGS, ...s, profile: { ...DEFAULT_PROFILE, ...s?.profile } };
+    // Sizes saved before the real drawing arrived were guesses: replace them.
+    const known = s?.chassis === DEFAULT_SETTINGS.chassis;
+    return { ...DEFAULT_SETTINGS, ...s, chassis: DEFAULT_SETTINGS.chassis, profile: { ...DEFAULT_PROFILE, ...(known ? s?.profile : {}) } };
   } catch { return DEFAULT_SETTINGS; }
 }
 export const saveSettings = async (s: Settings) => { try { await (await open()).put('misc', s, 'settings'); } catch { /* storage blocked */ } };

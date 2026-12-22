@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { evaluate } from './evaluate';
+import { RULES_VERSION } from './rules';
 import type { SealedRecord, TestLog, TestRecord } from './types';
 
 export const GENESIS = '0'.repeat(64);
@@ -46,7 +47,7 @@ export async function seal(record: TestRecord, key: CryptoKeyPair | null): Promi
   return { record, hash, signature: bytesToHex(new Uint8Array(sig)), publicKey: await crypto.subtle.exportKey('jwk', key.publicKey) };
 }
 
-export interface Check { content: boolean; signature: boolean | null; chain: boolean; verdict: boolean; video: boolean | null }
+export interface Check { content: boolean; signature: boolean | null; chain: boolean; /** Null when the report was judged by an older rule set. */ verdict: boolean | null; video: boolean | null }
 
 export async function verify(s: SealedRecord, prevHash: string, video: Uint8Array | null): Promise<Check> {
   const content = hashRecord(s.record) === s.hash;
@@ -61,8 +62,8 @@ export async function verify(s: SealedRecord, prevHash: string, video: Uint8Arra
   return {
     content, signature,
     chain: s.record.prevHash === prevHash,
-    verdict: canonical(evaluate(s.record.log, true)) === canonical(s.record.evaluation),
+    verdict: s.record.rules === RULES_VERSION ? canonical(evaluate(s.record.log, true)) === canonical(s.record.evaluation) : null,
     video: s.record.video ? !!video && hashBytes(video) === s.record.video.sha256 : null,
   };
 }
-export const intact = (c: Check) => c.content && c.signature !== false && c.chain && c.verdict && c.video !== false;
+export const intact = (c: Check) => c.content && c.signature !== false && c.chain && c.verdict !== false && c.video !== false;

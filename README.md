@@ -46,13 +46,17 @@ Web sürümü için **Settings > Pages > Source** değerini **GitHub Actions** y
 
 Robot bağlantısı ve kamera **Ayarlar** ekranından birbirinden bağımsız seçilir. Hazır olanı bağla, diğeri simülasyonda kalsın. Raporda hangisinin simüle olduğu yazar.
 
-1. **İşaretçiler:** Ayarlar > İşaretçi sayfası (PDF). Yüzde 100 ölçekte yazdır. Robotun dört yüzüne aynı yükseklikte, kutunun dört yüzüne ve istasyonun yaklaşma yönüne bakan yüzüne düz ve dik yapıştır. Ölçüleri Ayarlar'a gir.
+1. **İşaretçiler:** Ayarlar > İşaretçi sayfası (PDF). Yüzde 100 ölçekte yazdır. Varsayılan ölçüler 12.12.2026 tarihli şasi çizimi v3'e göredir:
+   - Robotun dört yanına, plaka 1 ile plaka 3 arasına 12x12 cm hafif panel; her panelde 9 cm işaretçi, merkezi yerden 12,4 cm.
+   - İlaç kutusunun üstüne 7 cm kâğıt küp; dört yanında 5 cm işaretçi.
+   - İstasyonun arkasına, IR direğinin üstünde kalacak 12x12 cm panel; 9 cm işaretçi.
+   Farklı yaptıysanız gerçek ölçüleri Ayarlar'a girin.
 2. **Kamera kalibrasyonu:** Telefonu robot işaretçisinin tam karşısına 1,00 m uzağa koy, **Kalibre et**'e bas. Her telefonda bir kez yapılır.
-3. **Robot bağlantısı:** `firmware/esp32_example` içindeki örneği robot koduna ekle, `TODO` satırlarını doldur.
+3. **Robot bağlantısı:** [firmware/README.md](firmware/README.md) içindeki adımları izle. Önce sensör deneme programını yükle, sonra bağlantıyı denge koduna ekle.
 
 ### Robotun göndereceği paket
 
-BLE bildirimi, saniyede bir, 14 bayt, küçük uçlu. Kodlayıcı hazır: `firmware/refakat_protocol.h` (düz C, STM32'de de çalışır).
+BLE bildirimi, saniyede bir, 14 bayt, küçük uçlu. Kodlayıcı hazır: `firmware/refakat_robot/refakat_protocol.h`.
 
 | Bayt | Alan | Tür |
 |---|---|---|
@@ -78,7 +82,7 @@ Bluetooth yoksa robot bir WebSocket sunucusu açıp aynı bilgiyi JSON olarak g�
 ## Testler
 
 ```bash
-npm test                                     # görüntüden karara 28 senaryo ve veri testleri
+npm test                                     # görüntüden karara 28 senaryo testi ve veri testleri
 npm run build && node tests/e2e/run.mjs      # Chrome'da uçtan uca
 ```
 

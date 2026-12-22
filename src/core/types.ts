@@ -45,6 +45,8 @@ export interface TestLog {
   track: TrackPoint[];
   /** Times at which the phone itself was moved. */
   phoneMoved: number[];
+  /** Expected docked pose, copied from the robot profile when the test starts. */
+  dock: { distanceM: number; tiltDeg: number };
 }
 
 export type CriterionId =
@@ -90,6 +92,8 @@ export interface TestRecord {
   id: string;
   version: 1;
   index: number;
+  /** Rule set used for the verdict (RULES_VERSION). */
+  rules: number;
   createdAt: string;
   appVersion: string;
   device: string;

@@ -18,7 +18,7 @@ export async function runScenario(task: TaskId, expected: Direction | null, scen
   const det = new Detector(), tr = new Tracker(DEFAULT_PROFILE, { f: focal, cx: SIM_W / 2, cy: SIM_H / 2 });
   const rand = rng(9), grain = new Int8Array(SIM_W * SIM_H + 4096).map(() => (rand() + rand() + rand() - 1.5) * noise * 1.6);
   const gray = new Uint8Array(SIM_W * SIM_H);
-  const log: TestLog = { task, expected, startT: 0, endT: 0, endedBy: 'auto', telemetry: [], track: [], phoneMoved: [] };
+  const log: TestLog = { task, expected, startT: 0, endT: 0, endedBy: 'auto', telemetry: [], track: [], phoneMoved: [], dock: { distanceM: DEFAULT_PROFILE.dockDistance, tiltDeg: DEFAULT_PROFILE.dockTilt } };
   let nextTel = 0.35, seq = 0, detectMs = 0, frames = 0, maxErr = 0;
   for (let t = -1.5; ; t += 1 / fps) {
     const s = world.at(t);
@@ -29,7 +29,7 @@ export async function runScenario(task: TaskId, expected: Direction | null, scen
     const m = performance.now(), dets = det.detect(gray, SIM_W, SIM_H);
     detectMs += performance.now() - m; frames++;
     const tel = log.telemetry[log.telemetry.length - 1];
-    const p = tr.update(dets, t * 1000, tel && t * 1000 - tel.t < 2500 ? tel.tiltDeg : null);
+    const p = tr.update(dets, t * 1000, tel && t * 1000 - tel.t < 2500 ? tel.tiltDeg : null, tel?.docked);
     if (t < 0) { if (t + 1 / fps >= 0) tr.lock(); continue; }
     log.track.push(p);
     if (p.robot && scenario !== 'fall') {

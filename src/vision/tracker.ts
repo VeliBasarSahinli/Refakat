@@ -73,7 +73,7 @@ export class Tracker {
     this.origin = origin;
   }
 
-  update(dets: Detection[], t: number, robotTilt: number | null): TrackPoint {
+  update(dets: Detection[], t: number, robotTilt: number | null, docked = false): TrackPoint {
     const { faces, cam } = this;
     const fresh = t - this.robotT < 500;
     const robot = solvePose(dets, faces.robot, cam, { pose: fresh ? this.robot : null, up: this.up });
@@ -116,7 +116,7 @@ export class Tracker {
     }
     if (robotTilt !== null && Math.abs(robotTilt) > RULES.fallTiltDeg) { out.motion = 'fallen'; return out; }
     if (t - this.robotT > 700) { this.hist = []; return out; }
-    const { motion, direction } = this.classify(t, camTilt ?? robotTilt ?? 0);
+    const { motion, direction } = this.classify(t, docked ? 0 : camTilt ?? robotTilt ?? 0);
     out.motion = motion; out.direction = direction;
     return out;
   }

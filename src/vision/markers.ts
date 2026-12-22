@@ -14,13 +14,21 @@ export interface RobotProfile {
   robotTag: number; robotLength: number; robotWidth: number; robotTagHeight: number;
   boxTag: number; boxLength: number; boxWidth: number;
   dockTag: number;
+  /** Docked robot's centre to the station tag, along the floor. */
+  dockDistance: number;
+  /** Tilt of the docked robot, degrees. */
+  dockTilt: number;
 }
 
-/** Metres. */
+/**
+ * Metres, from the chassis drawing v3 (12 Dec 2026): plates 120 x 170 mm, plate 1 underside at 60.3 mm,
+ * plate 3 top at 187.3 mm, docked lean 8.1 degrees. Tags sit on 12 x 12 cm panels fixed to the plate edges,
+ * the box carries a 7 cm paper cube, and the station tag stands above the IR post at the back of the station.
+ */
 export const DEFAULT_PROFILE: RobotProfile = {
-  robotTag: 0.1, robotLength: 0.12, robotWidth: 0.2, robotTagHeight: 0.18,
-  boxTag: 0.05, boxLength: 0.08, boxWidth: 0.08,
-  dockTag: 0.1,
+  robotTag: 0.09, robotLength: 0.124, robotWidth: 0.174, robotTagHeight: 0.124,
+  boxTag: 0.05, boxLength: 0.07, boxWidth: 0.07,
+  dockTag: 0.09, dockDistance: 0.17, dockTilt: 8.1,
 };
 
 export const TAG_LABELS: { id: number; key: 'robotFront' | 'robotRight' | 'robotBack' | 'robotLeft' | 'dock' | 'boxFront' | 'boxRight' | 'boxBack' | 'boxLeft'; kind: 'robotTag' | 'dockTag' | 'boxTag' }[] = [

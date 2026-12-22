@@ -3,6 +3,9 @@
  * [SPEC] = taken from the course specification (24 Sep 2026).
  * [TEAM] = the specification gives no number; chosen by the team.
  */
+/** Raise this whenever a threshold or the evaluation changes, so older reports are not re-judged by new rules. */
+export const RULES_VERSION = 2;
+
 export const RULES = {
   /** [SPEC 5.2] Static balance time. */
   balanceS: 30,
@@ -31,8 +34,10 @@ export const RULES = {
   boxSeenWithinS: 6,
   /** [TEAM] Share of the test in which the camera must have seen the robot. */
   trackedMin: 0.7,
-  /** [TEAM] Robot centre to station marker, when docked. */
-  dockDistM: 0.32,
+  /** [TEAM] How far the docked robot may be from its expected distance to the station tag. */
+  dockSlackM: 0.06,
+  /** [TEAM] How far the docked tilt may be from the expected lean (8.1 degrees in the drawing). */
+  dockTiltSlack: 4,
   /** [TEAM] Tilt may not vary more than this while docked. */
   dockTiltSpread: 6,
   /** [TEAM] Charging must hold this long before the test ends by itself. */
