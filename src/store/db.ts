@@ -1,0 +1,61 @@
+import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
+import type { SealedRecord, TelemetryKind, VideoKind } from '../core/types';
+import { GENESIS, createKey } from '../core/integrity';
+import { DEFAULT_PROFILE, type RobotProfile } from '../vision/markers';
+
+export interface Settings {
+  lang: 'tr' | 'en';
+  telemetry: TelemetryKind;
+  video: VideoKind;
+  wsUrl: string;
+  team: string;
+  profile: RobotProfile;
+  /** Camera label to focal length, as a share of the frame's long side. */
+  focal: Record<string, number>;
+}
+export const DEFAULT_SETTINGS: Settings = {
+  lang: 'tr', telemetry: 'sim', video: 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {},
+};
+
+interface Schema extends DBSchema {
+  records: { key: number; value: SealedRecord };
+  videos: { key: string; value: { mime: string; data: ArrayBuffer } };
+  misc: { key: string; value: unknown };
+}
+let db: Promise<IDBPDatabase<Schema>> | null = null;
+const open = () => (db ??= openDB<Schema>('refakat', 1, {
+  upgrade(d) { d.createObjectStore('records'); d.createObjectStore('videos'); d.createObjectStore('misc'); },
+}));
+
+export async function loadSettings(): Promise<Settings> {
+  try {
+    const s = (await (await open()).get('misc', 'settings')) as Partial<Settings> | undefined;
+    return { ...DEFAULT_SETTINGS, ...s, profile: { ...DEFAULT_PROFILE, ...s?.profile } };
+  } catch { return DEFAULT_SETTINGS; }
+}
+export const saveSettings = async (s: Settings) => { try { await (await open()).put('misc', s, 'settings'); } catch { /* storage blocked */ } };
+
+/** Records are only ever added. There is no function to change or delete one. */
+export async function addRecord(s: SealedRecord, video: { mime: string; data: ArrayBuffer } | null) {
+  const d = await open(), tx = d.transaction(['records', 'videos'], 'readwrite');
+  await Promise.all([
+    tx.objectStore('records').add(s, s.record.index),
+    video ? tx.objectStore('videos').add(video, s.record.id) : null,
+    tx.done,
+  ]);
+}
+export const allRecords = async () => (await open()).getAll('records');
+export const getVideo = async (id: string) => (await open()).get('videos', id);
+export async function chainHead(): Promise<{ index: number; prevHash: string }> {
+  const c = await (await open()).transaction('records').store.openCursor(null, 'prev');
+  return c ? { index: c.key + 1, prevHash: c.value.hash } : { index: 0, prevHash: GENESIS };
+}
+export async function deviceKey(): Promise<CryptoKeyPair | null> {
+  const d = await open(), old = (await d.get('misc', 'key')) as CryptoKeyPair | undefined;
+  if (old) return old;
+  const k = await createKey();
+  if (k) await d.put('misc', k, 'key');
+  return k;
+}
+/** Ask the browser not to clear stored reports when space runs low. */
+export const keepStorage = () => navigator.storage?.persist?.().catch(() => false);
