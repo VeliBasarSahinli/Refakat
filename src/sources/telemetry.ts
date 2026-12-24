@@ -132,7 +132,7 @@ export class HttpTelemetry implements TelemetrySource {
     for (let i = 1; ; i++) {
       try { await once(); break; } catch (e) {
         if (!this.wanted) throw 'cancelled' satisfies LinkError;
-        if (e === 'noBridge' || i === 4) { this.wanted = false; throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError; }
+        if (e === 'noBridge' || i === 6) { this.wanted = false; throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError; }
         await new Promise((r) => setTimeout(r, 300));
       }
     }
