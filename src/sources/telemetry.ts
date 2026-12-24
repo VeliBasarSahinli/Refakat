@@ -1,10 +1,10 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { SERVICE_UUID, TELEMETRY_UUID, type Packet, decodePacket, encodePacket, parseDashboard, parseJsonPacket } from '../core/protocol';
 import type { TelemetryKind } from '../core/types';
 import type { SimHost } from './simHost';
 
 export type LinkStatus = 'off' | 'connecting' | 'on' | 'lost';
-export type LinkError = 'noBluetooth' | 'bluetoothOff' | 'cancelled' | 'badUrl' | 'failed' | 'noBridge' | 'noRobot';
+export type LinkError = 'noBluetooth' | 'bluetoothOff' | 'cancelled' | 'badUrl' | 'failed' | 'noBridge' | 'noRobot' | 'noLan';
 
 export interface LinkEvents {
   packet(p: Packet): void;
@@ -104,6 +104,8 @@ export class WsTelemetry implements TelemetrySource {
 }
 
 const DASHBOARD = 'http://192.168.4.1/s';
+/** Android only: android/app/src/main/java/app/refakat/cdtp/RobotWifiPlugin.java */
+const RobotWifi = registerPlugin<{ allow(): Promise<{ allowed: boolean; android: string }> }>('RobotWifi');
 
 /**
  * The team's balance robot over its own Wi-Fi. Only its status address is read, once per second; nothing is ever sent to it.
@@ -131,6 +133,12 @@ export class HttpTelemetry implements TelemetrySource {
     this.wanted = true;
     ev.status('connecting');
     const once = async (ms: number) => { const text = await this.read(ms), p = parseDashboard(text, this.seq++); if (!p) throw `? ${text.slice(0, 60)}`; if (this.wanted) ev.packet(p); };
+    let phone = '';
+    if (Capacitor.getPlatform() === 'android') {
+      const lan = await RobotWifi.allow();
+      if (!lan.allowed) { this.wanted = false; throw 'noLan' satisfies LinkError; }
+      phone = ` (Android ${lan.android})`;
+    }
     // The robot's web server handles one client at a time and waits up to 5 s for a silent one, such as a browser
     // that also has the robot's panel open. So the first answer may take a while.
     const until = performance.now() + 13000;
@@ -138,6 +146,7 @@ export class HttpTelemetry implements TelemetrySource {
       try { await once(6500); break; } catch (e) {
         if (!this.wanted) throw 'cancelled' satisfies LinkError;
         this.fault = e instanceof Error ? e.message || e.name : String((e as { message?: string })?.message ?? e);
+        this.fault += phone;
         if (e === 'noBridge' || performance.now() > until) { this.wanted = false; throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError; }
         await new Promise((r) => setTimeout(r, 300));
       }

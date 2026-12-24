@@ -15,7 +15,7 @@ import { Tracker } from '../vision/tracker';
 import { add, mulV, norm } from '../vision/linalg';
 import { drawOverlay } from './overlay';
 
-export const APP_VERSION = '1.2.3';
+export const APP_VERSION = '1.2.4';
 /** Used until the camera is calibrated: a typical phone main camera filming 16:9. */
 const DEFAULT_FOCAL = 0.78;
 const MAX_SIDE = 1280;

@@ -30,6 +30,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(RobotWifiPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         net = getSystemService(ConnectivityManager.class);
