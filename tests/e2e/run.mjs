@@ -1,5 +1,6 @@
 // Drives the built app in Chrome with the simulated robot. Usage: npm run build && node tests/e2e/run.mjs [outDir]
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { WebSocketServer } from 'ws';
@@ -59,7 +60,7 @@ try {
   // Real WebSocket robot, then a silent one
   const wss = new WebSocketServer({ port: 4181 }); let send = true, seq = 0;
   const tick = setInterval(() => send && wss.clients.forEach((c) => c.send(JSON.stringify({ seq: seq++, uptimeMs: seq * 1000, tiltDeg: 7.5, batteryMv: 11100, batteryPct: 41, charging: false }))), 1000);
-  await p.getByRole('radio', { name: 'Wi-Fi' }).check({ force: true }); await p.getByLabel('Robot adresi').fill('ws://localhost:4181');
+  await p.getByRole('radio', { name: 'WebSocket' }).check({ force: true }); await p.getByLabel('Robot adresi').fill('ws://localhost:4181');
   await p.getByRole('radio', { name: 'Telefon kamerası' }).check({ force: true });
   await p.getByRole('button', { name: 'Test', exact: true }).click();
   await p.getByRole('button', { name: 'Yeni test' }).click();
@@ -80,6 +81,45 @@ try {
   ok((await d.locator('.verdict').innerText()) === 'Geçti', 'integrated mission passes by itself');
   await d.screenshot({ path: `${out}/8-desktop-result.png` });
   const [m] = await Promise.all([d.waitForEvent('download'), d.locator('.actions .solid').click()]); await m.saveAs(`${out}/mission.pdf`);
+
+  // The team's balance robot through "npm run robot": same address, same answer format, one request at a time
+  const bot = { state: 'BEKLEMEDE', hits: [], mute: false };
+  const fake = createServer((q, a) => {
+    bot.hits.push(q.url); if (bot.mute) return;
+    a.writeHead(200, { 'Content-Type': 'application/json', Connection: 'close' });
+    a.end(`{"state":"${bot.state}","tilt":${(Math.sin(Date.now() / 900) * 1.5).toFixed(2)},"u":-83,"pos":12,"p":{"kp":70.00,"auto":0}}`);
+  }).listen(4182);
+  const run = spawn('node', ['tools/robot.mjs'], { stdio: 'ignore', detached: true, env: { ...process.env, ROBOT: 'http://localhost:4182', PORT: '4190' } });
+  try {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, ignoreHTTPSErrors: true }), r = await c.newPage();
+    r.on('pageerror', (e) => errors.push(e.message));
+    for (let i = 0; i < 40; i++) { try { await r.goto('https://localhost:4191'); break; } catch { await r.waitForTimeout(500); } }
+    ok(await r.evaluate(() => isSecureContext), 'phone address is a secure page');
+    await r.getByRole('button', { name: 'Aç', exact: true }).click(); await r.locator('.stage canvas:not([hidden])').waitFor();
+    ok(await r.locator('.sim').count() === 0, 'robot mode starts with the real camera');
+    await r.getByRole('button', { name: 'Bağlan' }).click(); await r.locator('b[data-on=on]').first().waitFor({ timeout: 6000 });
+    ok(!(await r.locator('.links').innerText()).includes('%'), 'balance robot connected, no invented battery value');
+    await r.locator('.checks li[data-ok=false]', { hasText: 'motorlar açık' }).waitFor(); ok(true, 'motors off is shown');
+    // Real robot data with the simulated picture: motors on, whole 30 s test
+    await r.getByRole('button', { name: 'Ayarlar' }).click(); await r.screenshot({ path: `${out}/9-robot-setup.png` });
+    await r.locator('input[name=vid]').first().check({ force: true }); await r.getByRole('button', { name: 'Test', exact: true }).click();
+    bot.state = 'DENGEDE'; await r.getByRole('button', { name: 'Aç', exact: true }).click();
+    await r.waitForFunction(() => document.querySelectorAll('.checks li').length === 4 && !document.querySelector('.checks li[data-ok=false]'), null, { timeout: 15000 });
+    await r.screenshot({ path: `${out}/10-robot-ready.png`, fullPage: true });
+    await r.getByRole('button', { name: 'Testi başlat' }).click(); await r.waitForTimeout(5000); await r.screenshot({ path: `${out}/11-robot-live.png` });
+    await r.locator('.verdict').waitFor({ timeout: 45000 });
+    ok((await r.locator('.verdict').innerText()) === 'Geçti', 'balance test with the robot link passes');
+    await r.screenshot({ path: `${out}/12-robot-result.png`, fullPage: true });
+    const n = bot.hits.length; await r.waitForTimeout(5000); const rate = (bot.hits.length - n) / 5;
+    ok(rate >= 0.8 && rate <= 1.4 && bot.hits.every((u) => u === '/s'), `reads only the status address, ${rate} per second`);
+    ok(await r.evaluate(async () => (await fetch('robot/cmd?c=s')).headers.get('content-type')?.includes('html') ?? true) && !bot.hits.some((u) => u.includes('cmd')), 'commands are not forwarded');
+    bot.mute = true; await r.getByRole('button', { name: 'Yeni test' }).click(); await r.locator('b[data-on=lost]').waitFor({ timeout: 6000 });
+    bot.mute = false; await r.locator('b[data-on=on]').first().waitFor({ timeout: 6000 }); ok(true, 'silent robot is reported as lost, then reconnects');
+  } finally { process.kill(-run.pid); fake.closeAllConnections(); fake.close(); }
+  // The same choice on a page that cannot reach the robot (GitHub Pages)
+  await d.getByRole('button', { name: 'Ayarlar' }).click(); await d.getByRole('radio', { name: 'Denge robotu' }).check({ force: true });
+  await d.getByRole('button', { name: 'Test', exact: true }).click(); await d.getByRole('button', { name: 'Yeni test' }).click();
+  await d.getByRole('button', { name: 'Bağlan' }).click(); await d.getByText('npm run robot').waitFor({ timeout: 6000 }); ok(true, 'explains why this address cannot reach the robot');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 } catch (e) { failed++; console.log('FAIL', e.message.slice(0, 700), errors.join('|')); } finally { await browser.close(); process.kill(-srv.pid); }
 process.exit(failed ? 1 : 0);

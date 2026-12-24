@@ -10,9 +10,10 @@ export interface Telemetry {
   uptimeMs: number;
   /** Degrees. Positive = leaning forward, 0 = balance point. */
   tiltDeg: number;
-  batteryMv: number;
-  batteryPct: number;
-  charging: boolean;
+  /** Null = the robot does not measure it (yet). */
+  batteryMv: number | null;
+  batteryPct: number | null;
+  charging: boolean | null;
   docked: boolean;
   motorsOn: boolean;
   fallen: boolean;
@@ -52,7 +53,7 @@ export interface TestLog {
 export type CriterionId =
   | 'upright' | 'balanceTime' | 'direction' | 'distance' | 'turnAngle' | 'settled'
   | 'initialHold' | 'targetHold' | 'docked' | 'dockTilt' | 'chargeStart' | 'battery'
-  | 'box' | 'link' | 'camera';
+  | 'box' | 'link' | 'camera' | 'motors';
 
 export interface Criterion {
   id: CriterionId;
@@ -85,7 +86,7 @@ export interface Evaluation {
   events: { t: number; id: string }[];
 }
 
-export type TelemetryKind = 'ble' | 'ws' | 'sim';
+export type TelemetryKind = 'ble' | 'ws' | 'http' | 'sim';
 export type VideoKind = 'camera' | 'sim';
 
 export interface TestRecord {

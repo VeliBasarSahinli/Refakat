@@ -65,7 +65,7 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
   // Charging must switch from off to on during the test
   let chargeT: number | null = null, chargeEnd = endT;
   for (let i = 1; i < tel.length; i++) {
-    if (chargeT === null && tel[i].charging && !tel[i - 1].charging) chargeT = tel[i].t;
+    if (chargeT === null && tel[i].charging && tel[i - 1].charging === false) chargeT = tel[i].t;
     else if (chargeT !== null && !tel[i].charging) { chargeEnd = tel[i].t; break; }
   }
   mark(chargeT, 'charging');
@@ -109,6 +109,9 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
   if (task === 'balance') {
     const t = fallT !== null ? sec(fallT) : dur;
     put('balanceTime', `≥ ${RULES.balanceS} s`, `${f1(t)} s`, t >= RULES.balanceS, fallT !== null && t < RULES.balanceS);
+    // A robot that is held or propped up with its motors off is not balancing.
+    const own = tel.filter((s) => fallT === null || s.t < fallT), on = own.length > 0 && own.every((s) => s.motorsOn);
+    guard('motors', '@motors.on', own.length ? (on ? '@motors.on' : '@motors.off') : '@none', on, own.length > 0);
     done ||= dur >= RULES.balanceS + 0.05;
   } else {
     guard('upright', `≤ ${RULES.fallTiltDeg}°`, maxTilt === null ? '@none' : `${f1(maxTilt)}°`, fallT === null);
@@ -152,9 +155,9 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
     const on = tel.filter((s) => chargeT !== null && s.t >= chargeT && s.t <= chargeEnd);
     const before = [...tel].reverse().find((s) => chargeT !== null && s.t < chargeT);
     const now = on[on.length - 1];
-    const dMv = now && before ? Math.round(now.batteryMv - before.batteryMv) : null;
-    put('battery', '≥ 0 mV', dMv === null ? '@none' : `${dMv >= 0 ? '+' : ''}${dMv} mV, ${now.batteryPct}%`,
-      dMv !== null && dMv >= 0 && now.batteryPct >= before!.batteryPct);
+    const dMv = now && before && now.batteryMv !== null && before.batteryMv !== null ? Math.round(now.batteryMv - before.batteryMv) : null;
+    put('battery', '≥ 0 mV', dMv === null ? '@none' : `${dMv >= 0 ? '+' : ''}${dMv} mV${now.batteryPct === null ? '' : `, ${now.batteryPct}%`}`,
+      dMv !== null && dMv >= 0 && (now.batteryPct ?? 0) >= (before!.batteryPct ?? 0));
     done ||= (dockT !== null && chargeDelay !== null && chargeHeld >= RULES.chargeConfirmS) ||
       (dockT !== null && chargeT === null && (endT - dockT) / 1000 > RULES.chargeWithinS + 4);
   }

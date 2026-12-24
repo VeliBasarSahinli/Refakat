@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { PACKET_SIZE, type Packet, decodePacket, encodePacket, parseJsonPacket } from '../src/core/protocol';
+import { PACKET_SIZE, type Packet, decodePacket, encodePacket, parseDashboard, parseJsonPacket } from '../src/core/protocol';
 import { GENESIS, canonical, createKey, hashBytes, intact, roundLog, seal, verify } from '../src/core/integrity';
 import { RULES_VERSION } from '../src/core/rules';
 import { evaluate } from '../src/core/evaluate';
@@ -22,6 +22,15 @@ describe('robot link', () => {
     for (const s of ['x', 'null', '{}', '{"tiltDeg":400,"batteryPct":5,"charging":true}']) expect(parseJsonPacket(s)).toBeNull();
   });
   test('json form', () => expect(parseJsonPacket(JSON.stringify(P))).toEqual(P));
+  // Exact output of webStatus() in the team's balance firmware (commit 5d9d6ec).
+  const S = (state: string, tilt: string, more = '') => `{"state":"${state}","tilt":${tilt},"u":-83,"pos":12${more},"p":{"kp":70.00,"ki":20.00,"kd":2.000,"vp":1.600,"vi":1.000,"p0":24.75,"dz":60,"tdb":0.50,"ra":3.5,"ff":1.00,"ky":2.00,"kyi":4.00,"auto":0}}`;
+  test('balance firmware status', () => {
+    expect(parseDashboard(S('DENGEDE', '-1.25'), 7)).toEqual({ seq: 7, uptimeMs: 0, tiltDeg: -1.25, batteryMv: null, batteryPct: null, charging: null, docked: false, motorsOn: true, fallen: false, command: 'none' });
+    expect(parseDashboard(S('BEKLEMEDE', '62.10'), 0)).toMatchObject({ motorsOn: false, fallen: true });
+    expect(parseDashboard(S('DIK TUTULMASI BEKLENIYOR', '3.00'), 0)).toMatchObject({ motorsOn: false, fallen: false });
+    expect(parseDashboard(S('DENGEDE', '0.40', ',"ms":5000,"cmd":"left","mv":11400,"pct":50,"chg":true,"dock":true'), 0)).toMatchObject({ uptimeMs: 5000, command: 'left', batteryMv: 11400, batteryPct: 50, charging: true, docked: true });
+    for (const bad of ['', '<!DOCTYPE html>', '{}', S('DENGEDE', 'nan'), S('DENGEDE', '500.00')]) expect(parseDashboard(bad, 0)).toBeNull();
+  });
   test('the C header writes the same bytes', () => {
     const dir = mkdtempSync(join(tmpdir(), 'refakat-')), c = join(dir, 'a.c'), bin = join(dir, 'a');
     writeFileSync(c, `#include <stdio.h>\n#include "${resolve('firmware/refakat_robot/refakat_protocol.h')}"
@@ -58,6 +67,19 @@ describe('sealed records', () => {
     sources: { telemetry: 'sim', video: 'sim', robotName: 'x', scenario: 'ok' }, profile: DEFAULT_PROFILE, focal: { value: 1, calibrated: true },
     log, evaluation: evaluate(log, true), video: { mime: 'video/mp4', bytes: 3, sha256: hashBytes(video) }, snapshots: { start: null, end: null }, prevHash: GENESIS,
   };
+  test('a robot propped up with its motors off cannot pass the balance test', () => {
+    const long = (motorsOn: boolean): TestLog => ({
+      ...log, startT: 0, endT: 31000, telemetry: Array.from({ length: 31 }, (_, i) => ({ ...P, t: 1000 * i + 500, tiltDeg: 1, motorsOn, batteryMv: null, batteryPct: null, charging: null })),
+      track: Array.from({ length: 248 }, (_, i) => ({ ...log.track[0], t: i * 125 })),
+    });
+    expect(evaluate(long(true), true).verdict).toBe('PASS');
+    expect(evaluate(long(false), true).criteria.filter((c) => c.status === 'fail').map((c) => c.id)).toEqual(['motors']);
+  });
+  test('an unknown charging state never counts as the start of charging', () => {
+    const l: TestLog = { ...log, task: 'charge', telemetry: [null, null, true, true].map((charging, i) => ({ ...P, t: 1500 + 1000 * i, charging })) };
+    expect(evaluate(l, true).metrics.chargeDelayS).toBeNull();
+    expect(evaluate(l, true).events.map((e) => e.id)).not.toContain('charging');
+  });
   test('a stopped-early balance test fails', () => expect(rec.evaluation.verdict).toBe('FAIL'));
   test('key order does not matter', () => expect(canonical({ b: 1, a: [2, { d: 3, c: undefined }] })).toBe('{"a":[2,{"d":3}],"b":1}'));
   test('untouched record verifies', async () => {

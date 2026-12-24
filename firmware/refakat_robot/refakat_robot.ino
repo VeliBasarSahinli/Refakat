@@ -1,8 +1,7 @@
 /* Refakat sensor test for the balance robot's ESP32. It does NOT drive the motors.
  *
- * Use it to check the wiring and the phone link before the balance code exists.
- * When the balance code is ready, copy config.h, refakat_*.h into it, and call refakat.update() from there
- * with the angle the controller already calculates. See firmware/README.md.
+ * The real robot already runs its own balance firmware and Refakat reads that over Wi-Fi: do not replace it with this sketch.
+ * Use this only on a bare ESP32, to check a sensor or the Bluetooth link. See firmware/README.md.
  *
  * Board: "ESP32 Dev Module". Serial monitor: 115200. */
 #include <Arduino.h>
@@ -63,6 +62,8 @@ bool startImu() {
 }
 
 void setup() {
+  pinMode(PIN_MOTOR_EN, OUTPUT);
+  digitalWrite(PIN_MOTOR_EN, LOW);                /* motor drivers off, always */
   Serial.begin(115200);
   Wire.begin(PIN_SDA, PIN_SCL, 400000);
   pinMode(PIN_DOCK, DOCK_ACTIVE_LOW ? INPUT_PULLUP : INPUT_PULLDOWN);

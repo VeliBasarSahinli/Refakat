@@ -42,6 +42,18 @@ Web sürümü için **Settings > Pages > Source** değerini **GitHub Actions** y
 
 Ücretsiz hesapla kurulum 7 gün sonra geçersiz olur. Final gününden bir iki gün önce yeniden kur.
 
+## Gerçek robotla deneme
+
+Bir Mac, bir iPhone ve robot yeter. Robotun yazılımına dokunulmaz.
+
+1. İnternet varken bir kez `npm install` çalıştır.
+2. Robotu aç, Mac'i **DengeRobot** ağına bağla. Bu ağda internet yoktur.
+3. Mac'te `npm run robot` çalıştır. "Robot bulundu" yazınca `http://localhost:5180` adresini Chrome'da aç.
+4. iPhone'u da DengeRobot ağına bağla, terminalde yazan `https://192.168.4.x:5181` adresini Safari'de aç. Sertifika uyarısı beklenir, çünkü sayfayı kendi Mac'in sunuyor.
+5. **Bağlan** ve **Aç** düğmelerine bas. Eğim akmalı.
+
+Robotu ekibin paneli `http://192.168.4.1` başlatır ve durdurur; Refakat yalnızca okur. Kutu yoksa test yine başlar, ama kutu ölçütü kalır. GitHub Pages adresi robota ulaşamaz.
+
 ## Gerçek donanıma geçiş
 
 Robot bağlantısı ve kamera **Ayarlar** ekranından birbirinden bağımsız seçilir. Hazır olanı bağla, diğeri simülasyonda kalsın. Raporda hangisinin simüle olduğu yazar.
@@ -52,9 +64,9 @@ Robot bağlantısı ve kamera **Ayarlar** ekranından birbirinden bağımsız se
    - İstasyonun arkasına, IR direğinin üstünde kalacak 12x12 cm panel; 9 cm işaretçi.
    Farklı yaptıysanız gerçek ölçüleri Ayarlar'a girin.
 2. **Kamera kalibrasyonu:** Telefonu robot işaretçisinin tam karşısına 1,00 m uzağa koy, **Kalibre et**'e bas. Her telefonda bir kez yapılır.
-3. **Robot bağlantısı:** [firmware/README.md](firmware/README.md) içindeki adımları izle. Önce sensör deneme programını yükle, sonra bağlantıyı denge koduna ekle.
+3. **Robot bağlantısı:** Yukarıdaki "Gerçek robotla deneme" bölümü. Robotun yayınına eklenecek alanlar: [firmware/README.md](firmware/README.md).
 
-### Robotun göndereceği paket
+### Bluetooth kullanılırsa gönderilecek paket
 
 BLE bildirimi, saniyede bir, 14 bayt, küçük uçlu. Kodlayıcı hazır: `firmware/refakat_robot/refakat_protocol.h`.
 

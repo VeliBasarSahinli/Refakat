@@ -4,7 +4,7 @@ Kaynak: ÇDTP teknik şartnamesi, 24 Eylül 2026. Eşiklerin tamamı `src/core/r
 
 | No | İster | Bölüm | Kod | Doğrulama |
 |---|---|---|---|---|
-| D1 | Robotla kablosuz bağlantı, şarj ve eğim bilgisi | 5.2, Ö4.1 | `sources/telemetry.ts` | Paket testleri, tarayıcı testi. Gerçek robotla denenmeli |
+| D1 | Robotla kablosuz bağlantı, şarj ve eğim bilgisi | 5.2, Ö4.1 | `sources/telemetry.ts` | Paket testleri, robotun yanıt biçimini taklit eden sunucuyla tarayıcı testi. Gerçek robotla denenmeli |
 | D2 | Veri 1 Hz sıklığında alınır | 5.2, Ö4.1 | `firmware/`, `core/protocol.ts` | C ve TypeScript aynı baytları üretir |
 | D3 | Bağlantı 2 sn'den fazla kopmaz | 5.2 | `core/evaluate.ts`, `link` | `linkLoss` senaryoları |
 | D4 | Dört görev arayüzden seçilir | 5.2 | `ui/TestScreen.tsx` | Tarayıcı testi |
@@ -12,7 +12,7 @@ Kaynak: ÇDTP teknik şartnamesi, 24 Eylül 2026. Eşiklerin tamamı `src/core/r
 | D6 | Şarj, eğim ve geçen süre canlı gösterilir | 5.2 | `ui/TestScreen.tsx` | Ekran kontrolü |
 | D7 | Hareket durumu ve yön kameradan, canlı | 5.2, Ö4.2 | `vision/tracker.ts` | Dört yön senaryosu |
 | D8 | Test elle veya kendiliğinden biter | 5.2 | `core/evaluate.ts`, `done` | Tüm senaryolar kendiliğinden biter |
-| D9 | Statik denge: 30 sn | 5.2 | `balanceTime` | `fall` senaryosu |
+| D9 | Statik denge: 30 sn, kendi motorlarıyla | 5.2 | `balanceTime`, `motors` | `fall` senaryosu |
 | D10 | Yönlendirme: doğru yön, 0,8-1,2 m | 5.2 | `direction`, `distance` | `short`, `wrongWay` |
 | D11 | Şarj: kamera, eğim ve pil ile; 5 sn içinde | 5.2 | `docked`, `dockTilt`, `chargeStart`, `battery` | `missDock`, `lateCharge`, `noCharge` |
 | D12 | Bütünleşik görev, kutu düşmeden | 5.2, 5.3, Ö5 | `initialHold`, `targetHold`, `box` | `shortHold`, `boxDrop` |

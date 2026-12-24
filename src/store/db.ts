@@ -15,8 +15,10 @@ export interface Settings {
   /** Camera label to focal length, as a share of the frame's long side. */
   focal: Record<string, number>;
 }
+/** Set by "npm run robot": start with the real robot and the real camera. */
+const ROBOT = import.meta.env.VITE_ROBOT === '1';
 export const DEFAULT_SETTINGS: Settings = {
-  lang: 'tr', telemetry: 'sim', video: 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {}, chassis: 3,
+  lang: 'tr', telemetry: ROBOT ? 'http' : 'sim', video: ROBOT ? 'camera' : 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {}, chassis: 3,
 };
 
 interface Schema extends DBSchema {

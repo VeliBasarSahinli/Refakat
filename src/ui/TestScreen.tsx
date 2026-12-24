@@ -18,9 +18,13 @@ export function TestScreen({ session, settings, t }: { session: Session; setting
   const idle = s.phase === 'idle', running = s.phase === 'running', lang = settings.lang;
   const sim = settings.telemetry === 'sim' || settings.video === 'sim';
   const needDock = s.task === 'charge' || s.task === 'mission';
+  const pct = s.telemetry?.batteryPct ?? null;
   const checks: [Key, boolean][] = [['see.robot', s.sees.robot], ['see.box', s.sees.box], ...(needDock ? [['see.dock', s.sees.dock] as [Key, boolean]] : []),
-    ['see.moving', s.sees.robot && (s.track?.motion === 'static' || s.track?.motion === 'recovering')]];
-  const ready = s.link === 'on' && s.video === 'on' && checks.every((c) => c[1]);
+    ['see.moving', s.sees.robot && (s.track?.motion === 'static' || s.track?.motion === 'recovering')],
+    ...(s.task === 'balance' && settings.telemetry !== 'sim' ? [['see.motors', !!s.telemetry?.motorsOn] as [Key, boolean]] : [])];
+  // The rest may be missing in a trial run: the test starts, and the report fails on what was missing.
+  const must: Key[] = ['see.robot', 'see.moving'], missing = checks.some((c) => !c[1]);
+  const ready = s.link === 'on' && s.video === 'on' && checks.every((c) => c[1] || !must.includes(c[0]));
   const secs = s.elapsed.toFixed(1).replace('.', lang === 'tr' ? ',' : '.');
 
   return (
@@ -37,7 +41,7 @@ export function TestScreen({ session, settings, t }: { session: Session; setting
       {!result && idle && (
         <div className="sheet">
           <div className="links">
-            <div><span>{t('test.robot')}<b data-on={s.link}>{t(`link.${s.link}`)}{s.link === 'on' && s.telemetry ? `, ${value(t, `${s.telemetry.tiltDeg.toFixed(1)}°`, lang)}, ${value(t, `${s.telemetry.batteryPct}%`, lang)}` : ''}</b></span>
+            <div><span>{t('test.robot')}<b data-on={s.link}>{t(`link.${s.link}`)}{s.link === 'on' && s.telemetry ? `, ${value(t, `${s.telemetry.tiltDeg.toFixed(1)}°`, lang)}${pct === null ? '' : `, ${value(t, `${pct}%`, lang)}`}` : ''}</b></span>
               <button disabled={s.link === 'connecting'} onClick={() => void (s.link === 'off' ? session.connect() : session.disconnect())}>{t(s.link === 'off' ? 'test.connect' : 'test.disconnect')}</button></div>
             {s.linkError && <p className="error" role="alert">{t(`err.${s.linkError}`)}</p>}
             <div><span>{t('test.camera')}<b data-on={s.video}>{t(`cam.${s.video}`)}</b></span>
@@ -65,6 +69,7 @@ export function TestScreen({ session, settings, t }: { session: Session; setting
             </label>
           )}
           {s.video === 'on' && <ul className="checks">{checks.map(([k, ok]) => <li key={k} data-ok={ok}>{t(k)}</li>)}</ul>}
+          {ready && missing && <p className="quiet">{t('see.trial')}</p>}
           {s.startError && <p className="error" role="alert">{t(`err.${s.startError}`)}</p>}
           {s.saveError && <p className="error" role="alert">{t('err.save')}</p>}
           <div className="bar"><button className="go" disabled={!ready} onClick={() => void session.start()}>{t('test.start')}</button></div>
@@ -81,8 +86,8 @@ export function TestScreen({ session, settings, t }: { session: Session; setting
           <div className="gauges">
             <TiltDial deg={s.telemetry?.tiltDeg ?? null} label={t('tilt')} lang={lang} />
             <dl>
-              <div><dt>{t('battery')}</dt><dd>{s.telemetry ? value(t, `${s.telemetry.batteryPct}%`, lang) : '–'}</dd></div>
-              <div data-charging={!!s.telemetry?.charging}><dt>{t('charge')}</dt><dd>{s.telemetry ? t(s.telemetry.charging ? 'charging' : 'notCharging') : '–'}</dd></div>
+              <div><dt>{t('battery')}</dt><dd>{s.telemetry ? (pct === null ? t('v.none') : value(t, `${pct}%`, lang)) : '–'}</dd></div>
+              <div data-charging={!!s.telemetry?.charging}><dt>{t('charge')}</dt><dd>{s.telemetry ? t(s.telemetry.charging === null ? 'v.none' : s.telemetry.charging ? 'charging' : 'notCharging') : '–'}</dd></div>
               <div data-link={s.link}><dt>{t('test.robot')}</dt><dd>{t(`link.${s.link}`)}</dd></div>
             </dl>
           </div>

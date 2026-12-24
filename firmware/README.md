@@ -1,6 +1,29 @@
-# Robotun ESP32 kodu
+# Robot bağlantısı
 
-`refakat_robot` klasörü, robotun sensörlerini okuyup Refakat uygulamasına gönderir. **Motorları sürmez**; denge kodundan önce kabloları ve telefon bağlantısını denemek içindir.
+## Gerçek robot: hiçbir şey yüklemeye gerek yok
+
+Robotun kendi denge yazılımı ([ytu-cdtp-denge-robotu](https://github.com/ayganyavuz/ytu-cdtp-denge-robotu), `firmware/balance`) durumunu `http://192.168.4.1/s` adresinde yayınlıyor. Refakat bunu saniyede bir okur, robota hiçbir komut göndermez. Kullanımı: [README, Gerçek robotla deneme](../README.md#gerçek-robotla-deneme).
+
+**`refakat_robot.ino` dosyasını robotun kartına yüklemeyin.** Denge yazılımının üzerine yazar. 1.1.0 ve öncesindeki `config.h` ayrıca 26 ve 27 numaralı pinleri sensör sanıyordu; bu robotta 26 sol motorun sürüş ucu, 27 motor sürücülerini açan uçtur.
+
+### Robotun yayınına eklenecek alanlar
+
+Bugün eğim ve durum geliyor. Pil, şarj, yanaşma ve eldiven komutu gelmiyor; bunlar olmadan şarj ve bütünleşik görev geçemez. Ölçüm devreleri takılınca `webStatus()` çıktısına şu alanları eklemek yeterli. Refakat hazır, alan gelince kendiliğinden okur:
+
+| Alan | Örnek | Anlamı |
+|---|---|---|
+| `ms` | `52340` | `millis()` |
+| `cmd` | `"forward"` | Eldivenden gelen son komut: `none`, `forward`, `back`, `left`, `right`, `stop` |
+| `mv` | `11400` | Pil gerilimi, mV |
+| `pct` | `50` | Pil yüzdesi |
+| `chg` | `true` | Şarj oluyor |
+| `dock` | `true` | Yanaşma anahtarı basılı |
+
+Ölçülmeyen alanı hiç göndermeyin; uygulama "ölçülmedi" yazar. `buf[420]` boyutunu da büyütün.
+
+## Sensör deneme programı (yalnızca boş bir ESP32 için)
+
+`refakat_robot` klasörü, robotun sensörlerini okuyup Refakat uygulamasına gönderir. **Motorları sürmez.** Boş bir kartta sensör veya Bluetooth denemek içindir.
 
 | Dosya | Görevi |
 |---|---|
@@ -10,7 +33,7 @@
 | `refakat_math.h` | Eğim ve pil yüzdesi hesapları |
 | `refakat_robot.ino` | Sensör deneme programı |
 
-## Deneme
+### Deneme
 
 1. Arduino IDE'de Boards Manager'dan Espressif'in **esp32** paketini kur (3.x veya 4.x).
 2. `refakat_robot.ino` dosyasını aç, `config.h` içindeki pinleri kabloya göre düzelt.
@@ -20,7 +43,7 @@
 6. Pil gerilimini multimetreyle ölç. Fark varsa `BATTERY_SCALE` değerini düzelt.
 7. Refakat'ta Ayarlar > Robot bağlantısı > Bluetooth seç ve bağlan.
 
-## Denge koduna ekleme
+## Wi-Fi yerine Bluetooth istenirse
 
 `config.h` ve `refakat_*.h` dosyalarını denge projesine kopyala:
 
@@ -52,5 +75,4 @@ void loop() {
 ## Bekleyen bilgi
 
 - **Şarj sinyali:** Çizimde şarj devresi istasyonun içinde. CHG/STAT sinyalinin ESP32'ye nasıl ulaşacağı belli olana kadar `CHARGE_SENSE` 0'dır ve uygulama şarjı göremez.
-- **Pinler:** `config.h` içindekiler öneridir.
 - **Eldiven:** Aynı ESP32 hem eldivenle hem telefonla konuşacak. Eldivenin bağlantı türü belli olunca ikisi birlikte denenmeli.

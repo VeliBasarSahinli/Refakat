@@ -18,8 +18,8 @@ export function encodePacket(p: Packet): DataView {
   v.setUint16(1, p.seq & 0xffff, true);
   v.setUint32(3, p.uptimeMs >>> 0, true);
   v.setInt16(7, clamp(p.tiltDeg * 100, -18000, 18000), true);
-  v.setUint16(9, clamp(p.batteryMv, 0, 65535), true);
-  v.setUint8(11, clamp(p.batteryPct, 0, 100));
+  v.setUint16(9, clamp(p.batteryMv ?? 0, 0, 65535), true);
+  v.setUint8(11, clamp(p.batteryPct ?? 0, 0, 100));
   v.setUint8(12, (p.charging ? 1 : 0) | (p.docked ? 2 : 0) | (p.motorsOn ? 4 : 0) | (p.fallen ? 8 : 0));
   v.setUint8(13, Math.max(0, COMMANDS.indexOf(p.command)));
   return v;
@@ -60,5 +60,26 @@ export function parseJsonPacket(text: string): Packet | null {
     batteryMv: n('batteryMv') ?? 0, charging: o.charging, docked: o.docked === true,
     motorsOn: o.motorsOn !== false, fallen: o.fallen === true,
     command: COMMANDS.includes(o.command as Command) ? (o.command as Command) : 'none',
+  };
+}
+
+/** The balance firmware cuts the motors beyond this lean ("tiltMax"). */
+const DASHBOARD_FALL_DEG = 30;
+
+/**
+ * Status of the team's balance firmware, GET http://192.168.4.1/s
+ * (github.com/ayganyavuz/ytu-cdtp-denge-robotu, firmware/balance). It already uses "leaning forward = positive".
+ * It reports no battery, charging or command today; mv, pct, chg, dock, cmd and ms are read as soon as the firmware adds them.
+ */
+export function parseDashboard(text: string, seq: number): Packet | null {
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(text); } catch { return null; }
+  if (!o || typeof o !== 'object' || typeof o.state !== 'string' || typeof o.tilt !== 'number' || !(Math.abs(o.tilt) <= 180)) return null;
+  const n = (k: string, hi: number) => (typeof o[k] === 'number' && (o[k] as number) >= 0 && (o[k] as number) <= hi ? (o[k] as number) : null);
+  return {
+    seq, uptimeMs: n('ms', 0xffffffff) ?? 0, tiltDeg: o.tilt, batteryMv: n('mv', 65535), batteryPct: n('pct', 100),
+    charging: typeof o.chg === 'boolean' ? o.chg : null, docked: o.dock === true,
+    motorsOn: o.state === 'DENGEDE', fallen: o.state === 'DEVRILDI' || Math.abs(o.tilt) > DASHBOARD_FALL_DEG,
+    command: COMMANDS.includes(o.cmd as Command) ? (o.cmd as Command) : 'none',
   };
 }

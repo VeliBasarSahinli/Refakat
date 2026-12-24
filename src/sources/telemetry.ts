@@ -1,10 +1,10 @@
-import { Capacitor } from '@capacitor/core';
-import { SERVICE_UUID, TELEMETRY_UUID, type Packet, decodePacket, encodePacket, parseJsonPacket } from '../core/protocol';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { SERVICE_UUID, TELEMETRY_UUID, type Packet, decodePacket, encodePacket, parseDashboard, parseJsonPacket } from '../core/protocol';
 import type { TelemetryKind } from '../core/types';
 import type { SimHost } from './simHost';
 
 export type LinkStatus = 'off' | 'connecting' | 'on' | 'lost';
-export type LinkError = 'noBluetooth' | 'bluetoothOff' | 'cancelled' | 'badUrl' | 'failed';
+export type LinkError = 'noBluetooth' | 'bluetoothOff' | 'cancelled' | 'badUrl' | 'failed' | 'noBridge' | 'noRobot';
 
 export interface LinkEvents {
   packet(p: Packet): void;
@@ -101,4 +101,49 @@ export class WsTelemetry implements TelemetrySource {
     });
   }
   async disconnect() { this.wanted = false; this.ws?.close(); this.ws = null; }
+}
+
+const DASHBOARD = 'http://192.168.4.1/s';
+
+/**
+ * The team's balance robot over its own Wi-Fi. Only its status address is read, once per second; nothing is ever sent to it.
+ * A browser page may not read another address, so on the web the request goes through the "npm run robot" server.
+ */
+export class HttpTelemetry implements TelemetrySource {
+  readonly kind = 'http';
+  private wanted = false;
+  private seq = 0;
+
+  private async read(): Promise<string> {
+    if (Capacitor.isNativePlatform()) {
+      const r = await CapacitorHttp.get({ url: DASHBOARD, connectTimeout: 900, readTimeout: 900 });
+      return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+    }
+    const r = await fetch(new URL('robot/s', document.baseURI), { cache: 'no-store', signal: AbortSignal.timeout(900) });
+    if (r.status === 404 || (r.ok && !r.headers.get('content-type')?.includes('json'))) throw 'noBridge';
+    if (!r.ok) throw 'noRobot';
+    return r.text();
+  }
+
+  async connect(ev: LinkEvents) {
+    this.wanted = true;
+    ev.status('connecting');
+    const once = async () => { const p = parseDashboard(await this.read(), this.seq++); if (!p) throw 'noRobot'; if (this.wanted) ev.packet(p); };
+    for (let i = 1; ; i++) {
+      try { await once(); break; } catch (e) {
+        if (!this.wanted) throw 'cancelled' satisfies LinkError;
+        if (e === 'noBridge' || i === 4) { this.wanted = false; throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError; }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
+    void (async () => {
+      for (let due = performance.now() + 1000; this.wanted; due = Math.max(due + 1000, performance.now())) {
+        await new Promise((r) => setTimeout(r, due - performance.now()));
+        // A missed answer shows up as a gap; the session reports the link as lost after 2 s.
+        if (this.wanted) await once().catch(() => {});
+      }
+    })();
+    return 'DengeRobot';
+  }
+  async disconnect() { this.wanted = false; }
 }

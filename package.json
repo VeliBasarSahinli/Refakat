@@ -1,12 +1,13 @@
 {
   "name": "refakat",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "robot": "node tools/robot.mjs",
     "test": "vitest run",
     "sync": "npm run build && cap sync",
     "ios": "npm run sync && cap open ios",
@@ -35,6 +36,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",

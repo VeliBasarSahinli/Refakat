@@ -36,7 +36,8 @@ export function Setup({ session, settings, change, t }: { session: Session; sett
       <fieldset className="plain" disabled={lock}>
         {DEMO ? <Block title={t('set.sources')}><p>{t('set.demo')}</p></Block> : <>
         <Block title={t('set.sources')} note={t('set.sourcesNote')}>
-          <Pick name="tel" label={t('test.robot')} value={settings.telemetry} t={t} on={(telemetry) => change({ telemetry })} options={[['sim', 'src.sim'], ['ble', 'src.ble'], ['ws', 'src.ws']]} />
+          <Pick name="tel" label={t('test.robot')} value={settings.telemetry} t={t} on={(telemetry) => change({ telemetry })} options={[['sim', 'src.sim'], ['http', 'src.http'], ['ble', 'src.ble'], ['ws', 'src.ws']]} />
+          {settings.telemetry === 'http' && <p className="quiet">{t('set.http')}</p>}
           {settings.telemetry === 'ws' && <label className="field">{t('set.ws')}<input value={settings.wsUrl} inputMode="url" autoCapitalize="off" spellCheck={false} onChange={(e) => change({ wsUrl: e.target.value.trim() })} /></label>}
           <Pick name="vid" label={t('test.camera')} value={settings.video} t={t} on={(video) => change({ video })} options={[['sim', 'src.sim'], ['camera', 'src.camera']]} />
         </Block>

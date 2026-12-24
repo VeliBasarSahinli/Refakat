@@ -5,7 +5,7 @@ import { RULES, RULES_VERSION } from '../core/rules';
 import { hashBytes, roundLog, seal } from '../core/integrity';
 import { SIM_FOCAL, SIM_W } from '../sim/scene';
 import { SCENARIOS, type ScenarioId } from '../sim/world';
-import { BleTelemetry, type LinkError, type LinkStatus, SimTelemetry, type TelemetrySource, WsTelemetry } from '../sources/telemetry';
+import { BleTelemetry, HttpTelemetry, type LinkError, type LinkStatus, SimTelemetry, type TelemetrySource, WsTelemetry } from '../sources/telemetry';
 import { CameraVideo, SimVideo, type VideoError, type VideoSource } from '../sources/video';
 import { SimHost } from '../sources/simHost';
 import { type Settings, addRecord, chainHead, deviceKey, keepStorage } from '../store/db';
@@ -15,7 +15,7 @@ import { Tracker } from '../vision/tracker';
 import { add, mulV, norm } from '../vision/linalg';
 import { drawOverlay } from './overlay';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 /** Used until the camera is calibrated: a typical phone main camera filming 16:9. */
 const DEFAULT_FOCAL = 0.78;
 const MAX_SIDE = 1280;
@@ -112,7 +112,7 @@ export class Session {
   async connect() {
     await this.disconnect();
     const k = this.settings.telemetry;
-    const src = k === 'sim' ? new SimTelemetry(this.host) : k === 'ble' ? new BleTelemetry() : new WsTelemetry(this.settings.wsUrl);
+    const src = k === 'sim' ? new SimTelemetry(this.host) : k === 'ble' ? new BleTelemetry() : k === 'http' ? new HttpTelemetry() : new WsTelemetry(this.settings.wsUrl);
     this.source = src;
     this.lastPacketT = performance.now();
     this.set({ link: 'connecting', linkError: null });

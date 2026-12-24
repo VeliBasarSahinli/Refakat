@@ -4,7 +4,7 @@
  * [TEAM] = the specification gives no number; chosen by the team.
  */
 /** Raise this whenever a threshold or the evaluation changes, so older reports are not re-judged by new rules. */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 export const RULES = {
   /** [SPEC 5.2] Static balance time. */
