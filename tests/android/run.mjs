@@ -8,6 +8,8 @@ import { _android } from 'playwright-core';
 const [apk, api, out = 'phone-out'] = process.argv.slice(2), pkg = 'app.refakat.cdtp';
 mkdirSync(out, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 });
+/** The emulator's WebView is scaled, so coordinates are off: press the element itself. */
+const press = (l) => l.evaluate((e) => e.click());
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (kind, m) => console.log(`::${kind} title=Android API ${api}::${m.replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
 const picture = (name) => { try { writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 })); } catch { /* only a picture */ } };
@@ -35,7 +37,7 @@ try {
   adb('shell', 'am', 'start', '-W', '-n', `${pkg}/.MainActivity`);
   const [device] = await _android.devices();
   const page = await (await device.webView({ pkg }, { timeout: 60000 })).page();
-  await page.getByRole('button', { name: 'Bağlan', exact: true }).click();
+  await press(page.getByRole('button', { name: 'Bağlan', exact: true }));
   let asked = false;
   for (let i = 0; i < 25 && !(await page.locator('b[data-on=on], .error').count()); i++) { asked = allow() || asked; await wait(1000); }
   picture('1-connected');
@@ -43,19 +45,19 @@ try {
   if (!(await page.locator('b[data-on=on]').count())) throw new Error(`not connected (permission asked: ${asked})\n${links}\nrequests: ${hits.length}`);
   say('notice', `connected, permission asked: ${asked}, ${links.split('\n')[1]}`);
 
-  await page.getByRole('button', { name: 'Ayarlar' }).click();
-  await page.locator('input[name=vid]').first().check({ force: true });
-  await page.getByRole('button', { name: 'Test', exact: true }).click();
-  await page.getByRole('button', { name: 'Aç', exact: true }).click();
+  await press(page.getByRole('button', { name: 'Ayarlar' }));
+  await press(page.locator('input[name=vid]').first());
+  await press(page.getByRole('button', { name: 'Test', exact: true }));
+  await press(page.getByRole('button', { name: 'Aç', exact: true }));
   await page.waitForFunction(() => { const b = document.querySelector('.go'); return b && !b.disabled; }, null, { timeout: 60000 });
-  await page.getByRole('button', { name: 'Testi başlat' }).click();
+  await press(page.getByRole('button', { name: 'Testi başlat' }));
   await page.locator('.verdict').waitFor({ timeout: 90000 });
   picture('2-result');
   say('notice', (await page.locator('.record').innerText()).replace(/\n+/g, ' | ').slice(0, 500));
   if (!hits.every((u) => u === '/s')) throw new Error(`unexpected requests: ${[...new Set(hits)]}`);
 
   await page.locator('.seal[data-ok=true]').waitFor({ timeout: 15000 });
-  await page.locator('.actions .solid').click(); await wait(6000);
+  await press(page.locator('.actions .solid')); await wait(6000);
   picture('3-share');
   const top = adb('shell', 'dumpsys', 'activity', 'activities');
   if (!/Chooser|intentresolver/i.test(top)) throw new Error('the PDF share window did not open');
