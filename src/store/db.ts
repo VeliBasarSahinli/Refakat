@@ -11,7 +11,7 @@ export interface Settings {
   wsUrl: string;
   team: string;
   profile: RobotProfile;
-  /** Which chassis drawing the stored sizes belong to. */
+  /** Which set of default sizes the stored ones belong to: 3 = 9 cm tags, 4 = 7.5 cm tags. */
   chassis: number;
   /** Camera label to focal length, as a share of the frame's long side. */
   focal: Record<string, number>;
@@ -19,7 +19,7 @@ export interface Settings {
 /** The phone app and "npm run robot" start with the real robot and the real camera; the website starts with the simulation. */
 const ROBOT = import.meta.env.VITE_ROBOT === '1' || Capacitor.isNativePlatform();
 export const DEFAULT_SETTINGS: Settings = {
-  lang: 'tr', telemetry: ROBOT ? 'http' : 'sim', video: ROBOT ? 'camera' : 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {}, chassis: 3,
+  lang: 'tr', telemetry: ROBOT ? 'http' : 'sim', video: ROBOT ? 'camera' : 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {}, chassis: 4,
 };
 
 interface Schema extends DBSchema {
@@ -35,9 +35,9 @@ const open = () => (db ??= openDB<Schema>('refakat', 1, {
 export async function loadSettings(): Promise<Settings> {
   try {
     const s = (await (await open()).get('misc', 'settings')) as Partial<Settings> | undefined;
-    // Sizes saved before the real drawing arrived were guesses: replace them.
+    // Sizes stored for older tags are wrong for the printed ones: replace them, and go back to the real robot and camera.
     const known = s?.chassis === DEFAULT_SETTINGS.chassis;
-    return { ...DEFAULT_SETTINGS, ...s, chassis: DEFAULT_SETTINGS.chassis, profile: { ...DEFAULT_PROFILE, ...(known ? s?.profile : {}) } };
+    return { ...DEFAULT_SETTINGS, ...s, ...(known || !ROBOT ? {} : { telemetry: DEFAULT_SETTINGS.telemetry, video: DEFAULT_SETTINGS.video }), chassis: DEFAULT_SETTINGS.chassis, profile: { ...DEFAULT_PROFILE, ...(known ? s?.profile : {}) } };
   } catch { return DEFAULT_SETTINGS; }
 }
 export const saveSettings = async (s: Settings) => { try { await (await open()).put('misc', s, 'settings'); } catch { /* storage blocked */ } };

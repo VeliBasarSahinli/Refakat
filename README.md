@@ -59,9 +59,9 @@ Robotu ekibin paneli `http://192.168.4.1` başlatır ve durdurur; Refakat yalnı
 Robot bağlantısı ve kamera **Ayarlar** ekranından birbirinden bağımsız seçilir. Hazır olanı bağla, diğeri simülasyonda kalsın. Raporda hangisinin simüle olduğu yazar.
 
 1. **İşaretçiler:** Ayarlar > İşaretçi sayfası (PDF). Yüzde 100 ölçekte yazdır. Varsayılan ölçüler 12.12.2026 tarihli şasi çizimi v3'e göredir:
-   - Robotun dört yanına, plaka 1 ile plaka 3 arasına 12x12 cm hafif panel; her panelde 9 cm işaretçi, merkezi yerden 12,4 cm.
+   - Robotun dört yanına, plaka 1 ile plaka 3 arasına hafif karton; her kartonda 7,5 cm işaretçi. Dördü aynı yükseklikte olsun, tekerlekler kapatmasın. Merkezlerinin yerden yüksekliğini ölçüp Ayarlar'a gir.
    - İlaç kutusunun üstüne 7 cm kâğıt küp; dört yanında 5 cm işaretçi.
-   - İstasyonun arkasına, IR direğinin üstünde kalacak 12x12 cm panel; 9 cm işaretçi.
+   - İstasyonun arkasına, IR direğinin üstünde kalacak karton; 7,5 cm işaretçi.
    Farklı yaptıysanız gerçek ölçüleri Ayarlar'a girin.
 2. **Kamera kalibrasyonu:** Telefonu robot işaretçisinin tam karşısına 1,00 m uzağa koy, **Kalibre et**'e bas. Her telefonda bir kez yapılır.
 3. **Robot bağlantısı:** Yukarıdaki "Gerçek robotla deneme" bölümü. Robotun yayınına eklenecek alanlar: [firmware/README.md](firmware/README.md).

@@ -48,7 +48,7 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
   const firstMove = track.find((p) => p.motion === 'moving' || p.motion === 'turning')?.t ?? null;
   const lastMove = [...track].reverse().find((p) => p.motion === 'moving' || p.motion === 'turning')?.t ?? null;
   mark(firstMove, 'firstMove');
-  const settled = lastMove === null ? 0 : (endT - lastMove) / 1000;
+  const settled = lastMove === null ? 0 : (endT - stillSince(seen, lastMove)) / 1000;
   const disp = end ? Math.hypot(end.x - start.x, end.y - start.y) : null;
 
   // Station
@@ -73,7 +73,7 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
   const chargeHeld = chargeT !== null ? (chargeEnd - chargeT) / 1000 : 0;
 
   // Box
-  const boxPts = track.filter((p) => p.box);
+  const boxPts = smoothBox(track.filter((p) => p.box));
   const base = median3(boxPts.filter((p) => p.t <= (boxPts[0]?.t ?? 0) + 1500));
   let boxState: 'on' | 'dropped' | 'unseen' = 'unseen';
   if (base) {
@@ -81,7 +81,7 @@ export function evaluate(log: TestLog, final: boolean): Evaluation {
     let since: number | null = null, n = 0;
     for (const p of boxPts) {
       const b = p.box!;
-      if (Math.hypot(b.x - base.x, b.y - base.y, b.z - base.z) > RULES.boxShiftM) {
+      if (Math.abs(b.z - base.z) > RULES.boxShiftM || Math.hypot(b.x - base.x, b.y - base.y) > RULES.boxSlideM) {
         since ??= p.t; n++;
         if (n >= 3 && p.t - since >= RULES.boxShiftS * 1000) { boxState = 'dropped'; mark(since, 'boxDropped'); break; }
       } else { since = null; n = 0; }
@@ -204,6 +204,26 @@ function restIntervals(track: TrackPoint[]): Rest[] {
   }
   flush();
   return out;
+}
+
+/** The camera needs about a second to be sure that the robot stopped: look back for the moment it reached its last place. */
+function stillSince(seen: TrackPoint[], lastMove: number): number {
+  const end = seen.length ? seen[seen.length - 1].t : 0, tail = seen.filter((p) => p.t >= end - 600);
+  const m = median2(tail);
+  if (!m) return lastMove;
+  const yaw = med(tail.map((p) => tail[0].robot!.yaw + wrapDeg(p.robot!.yaw - tail[0].robot!.yaw)));
+  let from = end, away = 0;
+  for (let i = seen.length - 1; i >= 0; i--) {
+    const r = seen[i].robot!;
+    if (Math.hypot(r.x - m.x, r.y - m.y) <= RULES.stillM && Math.abs(wrapDeg(r.yaw - yaw)) <= RULES.stillDeg) { from = seen[i].t; away = 0; }
+    else if (++away >= 3) break;
+  }
+  return Math.min(lastMove, from);
+}
+
+/** Median of five sightings: one bad frame does not move the box. */
+function smoothBox(p: TrackPoint[]): TrackPoint[] {
+  return p.map((q, i) => ({ ...q, box: median3(p.slice(Math.max(0, i - 2), i + 3)) }));
 }
 
 const wrapDeg = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;

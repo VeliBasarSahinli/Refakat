@@ -127,7 +127,7 @@ export class HttpTelemetry implements TelemetrySource {
   private direct = false;
 
   private async read(ms: number): Promise<string> {
-    if (onAndroid()) return (await RobotWifi.read({ direct: this.direct, connectMs: Math.min(ms, 2500), readMs: ms })).text;
+    if (onAndroid()) return (await RobotWifi.read({ direct: this.direct, connectMs: Math.min(ms, 1500), readMs: ms })).text;
     if (Capacitor.isNativePlatform()) {
       const r = await CapacitorHttp.get({ url: DASHBOARD, connectTimeout: ms, readTimeout: ms });
       return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
@@ -160,10 +160,23 @@ export class HttpTelemetry implements TelemetrySource {
       }
     }
     void (async () => {
+      let missed = 0;
       for (let due = performance.now() + 1000; this.wanted; due = Math.max(due + 1000, performance.now())) {
         await new Promise((r) => setTimeout(r, due - performance.now()));
-        // A missed answer shows up as a gap; the session reports the link as lost after 2 s.
-        if (this.wanted) await once(1500).catch(() => {});
+        if (!this.wanted) return;
+        // One value per second. When an answer is slow, ask a second time instead of waiting: a single lost
+        // radio packet must not become a gap of more than 2 s.
+        let got = false, open = 2;
+        await new Promise<void>((next) => {
+          const ask = () => void this.read(1500).then((text) => {
+            const p = got || !this.wanted ? null : parseDashboard(text, this.seq);
+            if (p) { got = true; this.seq++; missed = 0; ev.packet(p); next(); }
+          }).catch(() => {}).finally(() => { if (--open === 0) next(); });
+          ask();
+          setTimeout(() => { if (got || !this.wanted) { open--; next(); } else ask(); }, 450);
+        });
+        // The phone may have left and rejoined the Wi-Fi: try the other route.
+        if (!got && ++missed % 2 === 0) this.direct = !this.direct;
       }
     })();
     return 'DengeRobot';

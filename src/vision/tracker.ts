@@ -26,6 +26,8 @@ export class Tracker {
   private hist: Sample[] = [];
   private moving = false;
   private turning = false;
+  private rest: { x: number; y: number; yaw: number } | null = null;
+  private restT = 0;
   /** Latest poses in the camera frame, for drawing. */
   poses: { robot: Pose | null; box: Pose | null; dock: Pose | null } = { robot: null, box: null, dock: null };
 
@@ -64,6 +66,7 @@ export class Tracker {
     this.setFrame(f, scale(o, 1 / r.length));
     this.hist = [];
     this.moving = this.turning = false;
+    this.rest = null;
     return true;
   }
 
@@ -107,7 +110,8 @@ export class Tracker {
       out.robot = { x: p[0], y: p[1], yaw: yaw * DEG, tilt: camTilt };
       this.hist.push({ t, x: p[0], y: p[1], yaw });
       if (box) {
-        const b = mulV(T(robot.R), sub(box.t, robot.t));
+        // Along the robot's heading but upright: the lean of a single small tag is too uncertain to use here.
+        const d = mulV(G, sub(box.t, robot.t)), b: V3 = [d[0] * Math.cos(yaw) + d[1] * Math.sin(yaw), d[1] * Math.cos(yaw) - d[0] * Math.sin(yaw), d[2]];
         // A face seen edge-on gives a poor depth; ignore wild values.
         if (norm(b) < 3) out.box = { x: b[0], y: b[1], z: b[2] };
       }
@@ -115,31 +119,55 @@ export class Tracker {
       if (leaning > RULES.fallTiltDeg + 10) { out.motion = 'fallen'; return out; }
     }
     if (robotTilt !== null && Math.abs(robotTilt) > RULES.fallTiltDeg) { out.motion = 'fallen'; return out; }
-    if (t - this.robotT > 700) { this.hist = []; return out; }
+    if (t - this.robotT > 700) { this.hist = []; this.rest = null; this.moving = this.turning = false; return out; }
     const { motion, direction } = this.classify(t, docked ? 0 : camTilt ?? robotTilt ?? 0);
     out.motion = motion; out.direction = direction;
     return out;
   }
 
+  /**
+   * A balancing robot is never quite still: it sways and rolls a few centimetres back and forth.
+   * It counts as moving only once it leaves its resting place, and as resting again once it stops getting anywhere.
+   */
   private classify(t: number, tilt: number): { motion: Motion; direction: Direction | null } {
     const h = this.hist;
-    while (h.length && t - h[0].t > 700) h.shift();
-    if (h.length < 4) return { motion: 'static', direction: null };
-    const n = h.length, y0 = h[0].yaw;
-    let mt = 0, mx = 0, my = 0, ma = 0;
-    for (const s of h) { mt += s.t; mx += s.x; my += s.y; ma += wrap(s.yaw - y0); }
-    mt /= n; mx /= n; my /= n; ma /= n;
-    let st = 0, sx = 0, sy = 0, sa = 0;
-    for (const s of h) {
-      const d = (s.t - mt) / 1000;
-      st += d * d; sx += d * (s.x - mx); sy += d * (s.y - my); sa += d * (wrap(s.yaw - y0) - ma);
+    while (h.length && t - h[0].t > MOTION.windowMs) h.shift();
+    const now = middle(h.filter((s) => t - s.t <= 350)), dt = Math.min(500, t - this.restT) / 1000;
+    this.restT = t;
+    if (!now) return { motion: 'static', direction: null };
+    const rest = (this.rest ??= { ...now });
+    const first = middle(h.filter((s) => s.t - h[0].t <= 350))!, full = t - h[0].t > MOTION.windowMs * 0.7;
+    const along = (a: { x: number; y: number }) => (now.x - a.x) * Math.cos(now.yaw) + (now.y - a.y) * Math.sin(now.yaw);
+    const turned = wrap(now.yaw - rest.yaw) * DEG, gone = Math.hypot(now.x - rest.x, now.y - rest.y);
+    if (!this.moving && !this.turning) {
+      if (Math.abs(turned) > MOTION.leaveDeg) this.turning = true;
+      else if (gone > MOTION.leaveM) this.moving = true;
+      else {
+        // The resting place follows slow drift.
+        const k = Math.min(1, dt / 3);
+        rest.x += (now.x - rest.x) * k; rest.y += (now.y - rest.y) * k; rest.yaw += wrap(now.yaw - rest.yaw) * k;
+      }
+    } else {
+      const dYaw = Math.abs(wrap(now.yaw - first.yaw)) * DEG, dPos = Math.hypot(now.x - first.x, now.y - first.y);
+      this.turning = dYaw > MOTION.leaveDeg || (this.turning && (!full || dYaw > MOTION.stopDeg));
+      this.moving = !this.turning && (dPos > MOTION.stopM || (this.moving && !full));
+      if (!this.turning && !this.moving) this.rest = { x: (now.x + first.x) / 2, y: (now.y + first.y) / 2, yaw: now.yaw };
     }
-    const yaw = y0 + ma, v = (sx * Math.cos(yaw) + sy * Math.sin(yaw)) / st, w = (sa / st) * DEG;
-    this.turning = Math.abs(w) > (this.turning ? 10 : 20);
-    this.moving = Math.abs(v) > (this.moving ? 0.045 : 0.075);
-    if (this.turning) return { motion: 'turning', direction: w > 0 ? 'left' : 'right' };
-    if (this.moving) return { motion: 'moving', direction: v > 0 ? 'forward' : 'back' };
+    if (this.turning) {
+      const w = full ? wrap(now.yaw - first.yaw) : wrap(now.yaw - rest.yaw);
+      return { motion: 'turning', direction: w > 0 ? 'left' : 'right' };
+    }
+    if (this.moving) return { motion: 'moving', direction: (full ? along(first) : along(rest)) > 0 ? 'forward' : 'back' };
     if (Math.abs(tilt) > 4) return { motion: 'recovering', direction: null };
     return { motion: 'static', direction: null };
   }
+}
+
+const MOTION = { windowMs: 1100, leaveM: 0.08, stopM: 0.05, leaveDeg: 15, stopDeg: 9 };
+
+/** Median place and heading: single bad frames do not count. */
+function middle(s: Sample[]): { x: number; y: number; yaw: number } | null {
+  if (!s.length) return null;
+  const m = (v: number[]) => { const a = [...v].sort((p, q) => p - q), k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
+  return { x: m(s.map((q) => q.x)), y: m(s.map((q) => q.y)), yaw: s[0].yaw + m(s.map((q) => wrap(q.yaw - s[0].yaw))) };
 }

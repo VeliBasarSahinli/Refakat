@@ -4,7 +4,7 @@
  * [TEAM] = the specification gives no number; chosen by the team.
  */
 /** Raise this whenever a threshold or the evaluation changes, so older reports are not re-judged by new rules. */
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 export const RULES = {
   /** [SPEC 5.2] Static balance time. */
@@ -17,6 +17,9 @@ export const RULES = {
   turnMax: 110,
   /** [SPEC 8, O1] Hold still after the move. */
   settleS: 3,
+  /** [TEAM] A balancing robot sways: it stands still while it stays this close to one place and heading. */
+  stillM: 0.08,
+  stillDeg: 15,
   /** [SPEC 5.3] Balance before the integrated mission. */
   initialHoldS: 5,
   /** [SPEC 8, O5] Hold at the target. */
@@ -27,9 +30,11 @@ export const RULES = {
   maxGapS: 2,
   /** [TEAM] Tilt that counts as a fall. */
   fallTiltDeg: 35,
-  /** [TEAM] Box is lost when it shifts this far relative to the robot, for this long. */
+  /** [TEAM] Box is lost when it sinks this far relative to the robot, or slides that far sideways, for this long.
+   * A box that falls always sinks; the sideways distance is measured less exactly by one camera. */
   boxShiftM: 0.1,
-  boxShiftS: 0.4,
+  boxSlideM: 0.2,
+  boxShiftS: 0.8,
   /** [TEAM] The box must have been seen this recently when the test ends. */
   boxSeenWithinS: 6,
   /** [TEAM] Share of the test in which the camera must have seen the robot. */

@@ -70,6 +70,7 @@ export function TestScreen({ session, settings, t }: { session: Session; setting
           )}
           {s.video === 'on' && <ul className="checks">{checks.map(([k, ok]) => <li key={k} data-ok={ok}>{t(k)}</li>)}</ul>}
           {ready && missing && <p className="quiet">{t('see.trial')}</p>}
+          {s.task !== 'balance' && settings.video === 'camera' && s.sees.robot && !s.calibrated && <p className="quiet">{t('see.uncal')}</p>}
           {s.startError && <p className="error" role="alert">{t(`err.${s.startError}`)}</p>}
           {s.saveError && <p className="error" role="alert">{t('err.save')}</p>}
           <div className="bar"><button className="go" disabled={!ready} onClick={() => void session.start()}>{t('test.start')}</button></div>

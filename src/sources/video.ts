@@ -32,7 +32,15 @@ export class CameraVideo implements VideoSource {
   private el = document.createElement('video');
   private stream: MediaStream | null = null;
   size() { return { w: this.el.videoWidth, h: this.el.videoHeight }; }
-  ready() { return this.el.readyState >= 2 && this.el.videoWidth > 0; }
+  private shownT = 0;
+  private shownAt = -1;
+  /** False as well when the picture is frozen, for example after the app was in the background. */
+  ready() {
+    const now = performance.now();
+    if (this.el.currentTime !== this.shownAt) { this.shownAt = this.el.currentTime; this.shownT = now; }
+    const track = this.stream?.getVideoTracks()[0];
+    return !!track && track.readyState === 'live' && !track.muted && this.el.readyState >= 2 && this.el.videoWidth > 0 && now - this.shownT < 1000;
+  }
   async start() {
     if (!navigator.mediaDevices?.getUserMedia) throw 'insecure' satisfies VideoError;
     try {

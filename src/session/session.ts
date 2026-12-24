@@ -15,7 +15,7 @@ import { Tracker } from '../vision/tracker';
 import { add, mulV, norm } from '../vision/linalg';
 import { drawOverlay } from './overlay';
 
-export const APP_VERSION = '1.2.5';
+export const APP_VERSION = '1.2.6';
 /** Used until the camera is calibrated: a typical phone main camera filming 16:9. */
 const DEFAULT_FOCAL = 0.78;
 const MAX_SIDE = 1280;
@@ -61,6 +61,9 @@ export class Session {
   private inline: Detector | null = null;
   private busy = false;
   private grabT = 0;
+  private drawT = 0;
+  private pictureT = 0;
+  private seenT = { robot: -1e9, box: -1e9, dock: -1e9 };
   private lastGrab = 0;
   private raf = 0;
   private view: HTMLCanvasElement | null = null;
@@ -80,6 +83,12 @@ export class Session {
     // Runs whether or not the camera is open.
     setInterval(() => {
       if (this.s.link === 'on' && this.source && performance.now() - this.lastPacketT > RULES.maxGapS * 1000) this.set({ link: 'lost' });
+      // No new pictures: do not go on showing the last thing that was seen.
+      const now = performance.now();
+      if (this.cam && this.s.video === 'on' && now - this.pictureT > 1200) {
+        if (this.s.sees.robot || this.s.track) this.set({ sees: { robot: false, box: false, dock: false }, track: null, tagDistance: null });
+        if (this.cam.kind === 'camera' && this.s.phase === 'idle' && document.visibilityState === 'visible' && now - this.pictureT > 2500) void this.startVideo();
+      }
     }, 250);
   }
 
@@ -107,6 +116,7 @@ export class Session {
     if (!SCENARIOS[task].includes(scenario)) scenario = 'ok';
     this.host.prepare(task, task === 'drive' ? expected : null, scenario);
     this.tracker = null;
+    this.seenT = { robot: -1e9, box: -1e9, dock: -1e9 };
     this.set({ task, expected, scenario, startError: null, live: null, track: null, sees: { robot: false, box: false, dock: false } });
   }
 
@@ -147,6 +157,8 @@ export class Session {
     if (cam.kind === 'camera') void this.watchMotion();
     try { await cam.start(); } catch (e) { this.set({ video: 'off', videoError: typeof e === 'string' ? (e as VideoError) : 'noCamera' }); return; }
     this.cam = cam;
+    this.pictureT = performance.now() + 3000;
+    void this.keepAwake(true);
     this.startWorker();
     this.set({ video: 'on' });
     cancelAnimationFrame(this.raf);
@@ -154,7 +166,9 @@ export class Session {
   }
   stopVideo() {
     cancelAnimationFrame(this.raf);
+    if (this.cam) void this.keepAwake(false);
     this.cam?.stop(); this.cam = null; this.tracker = null; this.dets = [];
+    this.seenT = { robot: -1e9, box: -1e9, dock: -1e9 };
     this.set({ video: 'off', track: null, sees: { robot: false, box: false, dock: false }, tagDistance: null });
   }
   attach(c: HTMLCanvasElement | null) { this.view = c; }
@@ -189,12 +203,16 @@ export class Session {
   private frame = () => {
     this.raf = requestAnimationFrame(this.frame);
     const cam = this.cam, now = performance.now();
-    if (!cam?.ready()) return;
+    if (!cam) return;
+    if (!cam.ready()) { this.tick(now); return; }
+    this.pictureT = Math.max(this.pictureT, now);
     const { w: vw, h: vh } = cam.size(), k = Math.min(1, MAX_SIDE / Math.max(vw, vh));
     const w = Math.round(vw * k), h = Math.round(vh * k);
-    if (!this.busy && now - this.lastGrab >= 66) this.analyse(cam, w, h, now);
+    if ((!this.busy || now - this.lastGrab > 4000) && now - this.lastGrab >= 66) this.analyse(cam, w, h, now);
     const v = this.view;
-    if (v) {
+    // 30 pictures per second are enough; fast screens would only heat the phone.
+    if (v && now - this.drawT >= 30) {
+      this.drawT = now;
       if (v.width !== w || v.height !== h) { v.width = w; v.height = h; }
       const c = v.getContext('2d')!;
       cam.draw(c, w, h);
@@ -202,6 +220,10 @@ export class Session {
       drawOverlay(c, w, h, this.tracker, this.dets, this.log?.track ?? null,
         running ? { at: new Date(), elapsed: (now - this.log!.startT) / 1000, task: this.s.task, motion: this.s.track, tilt: this.s.telemetry?.tiltDeg ?? null } : null);
     }
+    this.tick(now);
+  };
+
+  private tick(now: number) {
     if (this.log && this.s.phase === 'running') {
       this.log.endT = now;
       const p: Partial<State> = { elapsed: (now - this.log.startT) / 1000 };
@@ -212,11 +234,15 @@ export class Session {
       }
       this.set(p, false);
     }
-  };
+  }
 
   private analyse(cam: VideoSource, w: number, h: number, now: number) {
     const g = this.grab;
-    if (g.width !== w || g.height !== h) { g.width = w; g.height = h; this.tracker = null; }
+    if (g.width !== w || g.height !== h) {
+      // Turning the phone during a test loses the start position.
+      if (this.log && this.s.phase === 'running' && g.width && !this.log.phoneMoved.length) this.log.phoneMoved.push(now);
+      g.width = w; g.height = h; this.tracker = null;
+    }
     const c = g.getContext('2d', { willReadFrequently: true })!;
     cam.draw(c, w, h);
     const px = c.getImageData(0, 0, w, h);
@@ -254,7 +280,10 @@ export class Session {
       if (face) tagDistance = norm(add(pose.t, mulV(pose.R, face.center)));
     }
     const has = (ids: number[]) => dets.some((d) => ids.includes(d.id));
-    this.set({ track: p, sees: { robot: !!pose && this.tracker.steady, box: has([24, 36, 39, 43]), dock: has([23]) || !!p.dock }, tagDistance, calibrated: f.calibrated }, false);
+    // One blurred picture is no reason to say that something is out of sight.
+    const seen = this.seenT, held = (k: keyof typeof seen, now: boolean) => { if (now) seen[k] = t; return t - seen[k] < 700; };
+    const sees = { robot: held('robot', !!pose && this.tracker.steady), box: held('box', has([24, 36, 39, 43])), dock: held('dock', has([23])) || !!p.dock };
+    this.set({ track: p, sees, tagDistance: tagDistance ?? (sees.robot ? this.s.tagDistance : null), calibrated: f.calibrated }, false);
   }
 
   /** New focal length (share of the long side) from a known real distance, for the camera in use. */
@@ -286,7 +315,6 @@ export class Session {
     const log = roundLog({ ...this.log, endT: performance.now(), endedBy: by });
     const end = this.snapshot(), clip = await this.stopRecorder();
     this.log = null;
-    void this.keepAwake(false);
     const { w, h } = { w: this.grab.width, h: this.grab.height };
     const f = this.cam ? this.focal(w, h) : { value: 0, calibrated: false };
     const simVideo = this.settings.video === 'sim', simLink = this.settings.telemetry === 'sim';
