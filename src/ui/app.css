@@ -60,7 +60,7 @@ legend, .field { font-weight: 600; }
 .checks li { padding-left: 20px; position: relative; color: var(--fail); font-weight: 600; }
 .checks li::before { content: ''; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border: 2px solid currentColor; border-radius: 50%; }
 .checks li[data-ok=true] { color: var(--pass); font-weight: 500; } .checks li[data-ok=true]::before { background: currentColor; }
-.error { color: var(--fail); font-weight: 600; padding: 8px 0; } .error small { display: block; font-weight: 400; margin-top: 4px; overflow-wrap: anywhere; } .good { color: var(--pass); font-weight: 600; } .quiet { color: var(--soft); max-width: 60ch; }
+.error { color: var(--fail); font-weight: 600; padding: 8px 0; } .error small { display: block; font-weight: 400; margin-top: 4px; overflow-wrap: anywhere; white-space: pre-line; } .good { color: var(--pass); font-weight: 600; } .quiet { color: var(--soft); max-width: 60ch; }
 
 .now { display: flex; align-items: end; justify-content: space-between; gap: 14px; }
 .clock { font-size: 64px; font-weight: 750; font-stretch: 118%; letter-spacing: -.04em; line-height: .9; }

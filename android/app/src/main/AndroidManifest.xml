@@ -43,7 +43,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 17 and later: talk to the robot on the same Wi-Fi. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Keeps the app on the robot's Wi-Fi, which has no internet. -->
+    <!-- Finds the robot's Wi-Fi, which has no internet. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

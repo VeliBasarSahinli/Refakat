@@ -105,7 +105,12 @@ export class WsTelemetry implements TelemetrySource {
 
 const DASHBOARD = 'http://192.168.4.1/s';
 /** Android only: android/app/src/main/java/app/refakat/cdtp/RobotWifiPlugin.java */
-const RobotWifi = registerPlugin<{ allow(): Promise<{ allowed: boolean; android: string }> }>('RobotWifi');
+const RobotWifi = registerPlugin<{
+  allow(): Promise<{ allowed: boolean }>;
+  read(o: { direct: boolean; connectMs: number; readMs: number }): Promise<{ text: string }>;
+  diagnose(): Promise<{ text: string }>;
+}>('RobotWifi');
+const onAndroid = () => Capacitor.getPlatform() === 'android';
 
 /**
  * The team's balance robot over its own Wi-Fi. Only its status address is read, once per second; nothing is ever sent to it.
@@ -118,7 +123,11 @@ export class HttpTelemetry implements TelemetrySource {
   private wanted = false;
   private seq = 0;
 
+  /** Android: false = tie the request to the Wi-Fi network, true = let Android choose the route. Whichever works is kept. */
+  private direct = false;
+
   private async read(ms: number): Promise<string> {
+    if (onAndroid()) return (await RobotWifi.read({ direct: this.direct, connectMs: Math.min(ms, 2500), readMs: ms })).text;
     if (Capacitor.isNativePlatform()) {
       const r = await CapacitorHttp.get({ url: DASHBOARD, connectTimeout: ms, readTimeout: ms });
       return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
@@ -133,12 +142,7 @@ export class HttpTelemetry implements TelemetrySource {
     this.wanted = true;
     ev.status('connecting');
     const once = async (ms: number) => { const text = await this.read(ms), p = parseDashboard(text, this.seq++); if (!p) throw `? ${text.slice(0, 60)}`; if (this.wanted) ev.packet(p); };
-    let phone = '';
-    if (Capacitor.getPlatform() === 'android') {
-      const lan = await RobotWifi.allow();
-      if (!lan.allowed) { this.wanted = false; throw 'noLan' satisfies LinkError; }
-      phone = ` (Android ${lan.android})`;
-    }
+    if (onAndroid() && !(await RobotWifi.allow()).allowed) { this.wanted = false; throw 'noLan' satisfies LinkError; }
     // The robot's web server handles one client at a time and waits up to 5 s for a silent one, such as a browser
     // that also has the robot's panel open. So the first answer may take a while.
     const until = performance.now() + 13000;
@@ -146,8 +150,12 @@ export class HttpTelemetry implements TelemetrySource {
       try { await once(6500); break; } catch (e) {
         if (!this.wanted) throw 'cancelled' satisfies LinkError;
         this.fault = e instanceof Error ? e.message || e.name : String((e as { message?: string })?.message ?? e);
-        this.fault += phone;
-        if (e === 'noBridge' || performance.now() > until) { this.wanted = false; throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError; }
+        this.direct = !this.direct;
+        if (e === 'noBridge' || performance.now() > until) {
+          this.wanted = false;
+          if (onAndroid()) this.fault += `\n${await RobotWifi.diagnose().then((r) => r.text, String)}`;
+          throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError;
+        }
         await new Promise((r) => setTimeout(r, 300));
       }
     }
