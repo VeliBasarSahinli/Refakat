@@ -31,7 +31,7 @@ Web sürümü için **Settings > Pages > Source** değerini **GitHub Actions** y
 
 ## Telefona kur
 
-**Android:** İndirdiğin `app-debug.apk` dosyasını telefonda aç ve bilinmeyen kaynaklara izin ver. Android Studio varsa: `npm run android`.
+**Android:** İndirdiğin `app-debug.apk` dosyasını telefonda aç ve bilinmeyen kaynaklara izin ver. Uygulama telefonda internetsiz çalışır. Robota bağlanmak için mobil veriyi kapat ve DengeRobot ağına bağlan. Android Studio varsa: `npm run android`.
 
 **iPhone** (Mac, Xcode ve ücretsiz Apple hesabı yeterli):
 

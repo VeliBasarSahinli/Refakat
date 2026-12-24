@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import type { SealedRecord, TelemetryKind, VideoKind } from '../core/types';
 import { GENESIS, createKey } from '../core/integrity';
@@ -15,8 +16,8 @@ export interface Settings {
   /** Camera label to focal length, as a share of the frame's long side. */
   focal: Record<string, number>;
 }
-/** Set by "npm run robot": start with the real robot and the real camera. */
-const ROBOT = import.meta.env.VITE_ROBOT === '1';
+/** The phone app and "npm run robot" start with the real robot and the real camera; the website starts with the simulation. */
+const ROBOT = import.meta.env.VITE_ROBOT === '1' || Capacitor.isNativePlatform();
 export const DEFAULT_SETTINGS: Settings = {
   lang: 'tr', telemetry: ROBOT ? 'http' : 'sim', video: ROBOT ? 'camera' : 'sim', wsUrl: 'ws://192.168.4.1:81', team: '', profile: DEFAULT_PROFILE, focal: {}, chassis: 3,
 };

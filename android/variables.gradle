@@ -1,7 +1,8 @@
 ext {
     minSdkVersion = 26
     compileSdkVersion = 37
-    targetSdkVersion = 37
+    // 37 makes Android 17 block the robot's own Wi-Fi unless an extra permission is requested.
+    targetSdkVersion = 36
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'
