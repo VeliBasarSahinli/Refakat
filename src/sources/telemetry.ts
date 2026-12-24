@@ -111,28 +111,34 @@ const DASHBOARD = 'http://192.168.4.1/s';
  */
 export class HttpTelemetry implements TelemetrySource {
   readonly kind = 'http';
+  /** What the last failed request said, shown next to the error. */
+  fault = '';
   private wanted = false;
   private seq = 0;
 
-  private async read(): Promise<string> {
+  private async read(ms: number): Promise<string> {
     if (Capacitor.isNativePlatform()) {
-      const r = await CapacitorHttp.get({ url: DASHBOARD, connectTimeout: 900, readTimeout: 900 });
+      const r = await CapacitorHttp.get({ url: DASHBOARD, connectTimeout: ms, readTimeout: ms });
       return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
     }
-    const r = await fetch(new URL('robot/s', document.baseURI), { cache: 'no-store', signal: AbortSignal.timeout(900) });
+    const r = await fetch(new URL('robot/s', document.baseURI), { cache: 'no-store', signal: AbortSignal.timeout(ms) });
     if (r.status === 404 || (r.ok && !r.headers.get('content-type')?.includes('json'))) throw 'noBridge';
-    if (!r.ok) throw 'noRobot';
+    if (!r.ok) throw `HTTP ${r.status}`;
     return r.text();
   }
 
   async connect(ev: LinkEvents) {
     this.wanted = true;
     ev.status('connecting');
-    const once = async () => { const p = parseDashboard(await this.read(), this.seq++); if (!p) throw 'noRobot'; if (this.wanted) ev.packet(p); };
-    for (let i = 1; ; i++) {
-      try { await once(); break; } catch (e) {
+    const once = async (ms: number) => { const text = await this.read(ms), p = parseDashboard(text, this.seq++); if (!p) throw `? ${text.slice(0, 60)}`; if (this.wanted) ev.packet(p); };
+    // The robot's web server handles one client at a time and waits up to 5 s for a silent one, such as a browser
+    // that also has the robot's panel open. So the first answer may take a while.
+    const until = performance.now() + 13000;
+    for (;;) {
+      try { await once(6500); break; } catch (e) {
         if (!this.wanted) throw 'cancelled' satisfies LinkError;
-        if (e === 'noBridge' || i === 6) { this.wanted = false; throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError; }
+        this.fault = e instanceof Error ? e.message || e.name : String((e as { message?: string })?.message ?? e);
+        if (e === 'noBridge' || performance.now() > until) { this.wanted = false; throw (e === 'noBridge' ? 'noBridge' : 'noRobot') satisfies LinkError; }
         await new Promise((r) => setTimeout(r, 300));
       }
     }
@@ -140,7 +146,7 @@ export class HttpTelemetry implements TelemetrySource {
       for (let due = performance.now() + 1000; this.wanted; due = Math.max(due + 1000, performance.now())) {
         await new Promise((r) => setTimeout(r, due - performance.now()));
         // A missed answer shows up as a gap; the session reports the link as lost after 2 s.
-        if (this.wanted) await once().catch(() => {});
+        if (this.wanted) await once(1500).catch(() => {});
       }
     })();
     return 'DengeRobot';

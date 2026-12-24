@@ -43,7 +43,7 @@ export function TestScreen({ session, settings, t }: { session: Session; setting
           <div className="links">
             <div><span>{t('test.robot')}<b data-on={s.link}>{t(`link.${s.link}`)}{s.link === 'on' && s.telemetry ? `, ${value(t, `${s.telemetry.tiltDeg.toFixed(1)}°`, lang)}${pct === null ? '' : `, ${value(t, `${pct}%`, lang)}`}` : ''}</b></span>
               <button disabled={s.link === 'connecting'} onClick={() => void (s.link === 'off' ? session.connect() : session.disconnect())}>{t(s.link === 'off' ? 'test.connect' : 'test.disconnect')}</button></div>
-            {s.linkError && <p className="error" role="alert">{t(`err.${s.linkError}`)}</p>}
+            {s.linkError && <p className="error" role="alert">{t(`err.${s.linkError}`)}{s.linkFault && <small>{t('err.detail')} {s.linkFault}</small>}</p>}
             <div><span>{t('test.camera')}<b data-on={s.video}>{t(`cam.${s.video}`)}</b></span>
               <button disabled={s.video === 'starting'} onClick={() => (s.video === 'on' ? session.stopVideo() : void session.startVideo())}>{t(s.video === 'on' ? 'test.close' : 'test.open')}</button></div>
             {s.videoError && <p className="error" role="alert">{t(`err.${s.videoError}`)}</p>}

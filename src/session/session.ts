@@ -15,7 +15,7 @@ import { Tracker } from '../vision/tracker';
 import { add, mulV, norm } from '../vision/linalg';
 import { drawOverlay } from './overlay';
 
-export const APP_VERSION = '1.2.2';
+export const APP_VERSION = '1.2.3';
 /** Used until the camera is calibrated: a typical phone main camera filming 16:9. */
 const DEFAULT_FOCAL = 0.78;
 const MAX_SIDE = 1280;
@@ -26,6 +26,7 @@ export interface State {
   scenario: ScenarioId;
   link: LinkStatus;
   linkError: LinkError | null;
+  linkFault: string;
   robotName: string;
   video: 'off' | 'starting' | 'on';
   videoError: VideoError | null;
@@ -45,7 +46,7 @@ export interface State {
 
 export class Session {
   private s: State = {
-    task: 'balance', expected: 'forward', scenario: 'ok', link: 'off', linkError: null, robotName: '', video: 'off', videoError: null,
+    task: 'balance', expected: 'forward', scenario: 'ok', link: 'off', linkError: null, linkFault: '', robotName: '', video: 'off', videoError: null,
     phase: 'idle', elapsed: 0, telemetry: null, track: null, live: null, sees: { robot: false, box: false, dock: false },
     tagDistance: null, calibrated: false, startError: null, saveError: false, lastRecord: null,
   };
@@ -129,7 +130,7 @@ export class Session {
       });
       if (this.source === src) this.set({ robotName });
     } catch (e) {
-      if (this.source === src) { this.source = null; this.set({ link: 'off', linkError: e as LinkError }); }
+      if (this.source === src) { this.source = null; this.set({ link: 'off', linkError: e as LinkError, linkFault: src instanceof HttpTelemetry && e === 'noRobot' ? src.fault : '' }); }
     }
   }
   async disconnect() {

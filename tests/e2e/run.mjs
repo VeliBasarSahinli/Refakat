@@ -115,6 +115,13 @@ try {
     ok(await r.evaluate(async () => (await fetch('robot/cmd?c=s')).headers.get('content-type')?.includes('html') ?? true) && !bot.hits.some((u) => u.includes('cmd')), 'commands are not forwarded');
     bot.mute = true; await r.getByRole('button', { name: 'Yeni test' }).click(); await r.locator('b[data-on=lost]').waitFor({ timeout: 6000 });
     bot.mute = false; await r.locator('b[data-on=on]').first().waitFor({ timeout: 6000 }); ok(true, 'silent robot is reported as lost, then reconnects');
+    // The robot's web server can be held up for 5 s by a silent browser connection
+    await r.getByRole('button', { name: 'Bağlantıyı kes' }).click(); bot.mute = true;
+    await r.getByRole('button', { name: 'Bağlan', exact: true }).click(); await r.waitForTimeout(5000); bot.mute = false;
+    await r.locator('b[data-on=on]').first().waitFor({ timeout: 9000 }); ok(true, 'connects to a robot that is busy for 5 s');
+    await r.getByRole('button', { name: 'Bağlantıyı kes' }).click(); bot.mute = true;
+    await r.getByRole('button', { name: 'Bağlan', exact: true }).click(); await r.locator('.error small').waitFor({ timeout: 25000 });
+    await r.screenshot({ path: `${out}/13-robot-error.png` }); ok(true, 'a robot that never answers is reported with the technical detail');
   } finally { process.kill(-run.pid); fake.closeAllConnections(); fake.close(); }
   // The same choice on a page that cannot reach the robot (GitHub Pages)
   await d.getByRole('button', { name: 'Ayarlar' }).click(); await d.getByRole('radio', { name: 'Denge robotu' }).check({ force: true });

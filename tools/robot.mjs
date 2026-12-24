@@ -7,7 +7,7 @@ import ssl from '@vitejs/plugin-basic-ssl';
 const robot = process.env.ROBOT ?? 'http://192.168.4.1', outDir = 'dist-robot', here = Number(process.env.PORT ?? 5180);
 process.env.VITE_ROBOT = '1';
 // Only the status address is forwarded, so this app can never command the robot.
-const proxy = { '^/robot/s$': { target: robot, changeOrigin: true, rewrite: () => '/s', proxyTimeout: 900 } };
+const proxy = { '^/robot/s$': { target: robot, changeOrigin: true, rewrite: () => '/s', proxyTimeout: 7000 } };
 
 console.log('Uygulama hazırlanıyor...');
 await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } });
